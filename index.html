@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painting calculator</title>
+<meta name="claude:search" content="Painting quote calculator for painters: enter the business name, client and job address, total wall area or each wall separately, the ceiling area, white or a custom colour at a small surcharge, and the number of coats; the page works out labour, paint in tins, VAT and working days in euros and downloads a branded PDF quote. A 3D isometric room beside it turns the walls the chosen colour. Painting estimate, decorating quote, paint calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141618);--ink:light-dark(#16181a,#f1f0ec);--mute:light-dark(#5d6266,#a7abae);--line:light-dark(#dcdad4,#2e3236);--panel:light-dark(#f3f1ec,#1d2023);--tape:#f2c230;--tapeInk:#1a1608;--paint:#7fa7b5}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--tape);color:var(--tapeInk)}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:800}
+header p{margin:0;max-width:52ch}
+h2{font-size:20px;margin:0 0 12px;font-weight:800}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,3vw,48px);align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.side{position:static!important}}
+section.step{border-top:2px solid var(--ink);padding:16px 0 24px}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 0}
+textarea{resize:vertical;line-height:1.4}
+input[type=number],input[type=text],select,textarea{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.seg{display:flex;flex-wrap:wrap;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}
+.seg button{flex:1 1 auto;min-height:44px;border:0;background:transparent;color:var(--ink);font:600 15px Archivo,sans-serif;padding:8px 14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);border-radius:8px;background:transparent;color:var(--ink);font:600 15px Archivo,sans-serif;cursor:pointer}
+.btn.main{background:var(--ink);color:var(--bg)}
+.btn.x{border:0;padding:8px;min-width:44px;font-size:22px;line-height:1;color:var(--mute)}
+.walls{display:grid;gap:8px;margin:12px 0}
+.wall{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:end;background:var(--panel);padding:10px;border-radius:8px}
+.wall label{font-size:13px;font-weight:400;color:var(--mute)}
+.wall output{grid-column:1/-1;font-size:14px;color:var(--mute)}
+@media(max-width:520px){.wall{grid-template-columns:repeat(3,minmax(0,1fr)) auto}.wall .nm{grid-column:1/-1}}
+.row.two{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.checks{display:grid;gap:4px}
+.ck{display:flex;gap:12px;align-items:center;min-height:44px;font-weight:400;margin:0;cursor:pointer}
+.ck input{width:22px;height:22px;accent-color:var(--ink);flex:none}
+.ck small{color:var(--mute);margin-left:auto;font-size:14px;white-space:nowrap}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.sw{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.sw[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+input[type=color]{width:44px;height:44px;border:0;padding:0;background:none;cursor:pointer}
+.side{position:sticky;top:12px}
+.room{background:var(--panel);border-radius:12px;overflow:hidden}
+.room svg{display:block;width:100%;height:auto}
+.total{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px;padding:16px 0 8px;border-bottom:2px solid var(--ink)}
+.total b{font-size:clamp(36px,6vw,52px);line-height:1;font-weight:800}
+.total span{color:var(--mute)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.facts div{font-size:14px;color:var(--mute)}.facts strong{display:block;font-size:22px;color:var(--ink)}
+.bars{display:grid;gap:10px;padding:14px 0}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;font-size:15px}
+.bar i{grid-column:1/-1;height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar i em{display:block;height:100%;background:var(--ink);border-radius:5px}
+.bar.add i em{background:var(--tape)}
+.bar.neg span:last-child{color:#c8371e}
+.acts{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px}
+#msg{color:var(--mute);font-size:14px;align-self:center}
+details{background:var(--panel);border-radius:8px;padding:0 14px;margin-top:20px}
+summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details .row{padding-bottom:14px}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Painting calculator</h1>
+<p>Area, colour and coats — a client quote in a minute. Set your own rates in the price list at the bottom.</p>
+</div></header>
+
+<main class="band"><div class="wrap grid">
+<div>
+<section class="step" id="details">
+<h2>Quote details</h2>
+<div class="row two">
+<div><label for="bizName">Who is the painter?</label><input type="text" id="bizName" autocomplete="organization" placeholder="Business name"></div>
+<div><label for="bizContact">Phone and email</label><input type="text" id="bizContact" placeholder="+353 1 555 0142 · hello@example.com"></div>
+<div><label for="client">Client name</label><input type="text" id="client" placeholder="e.g. Anna Murphy"></div>
+<div><label for="site">Job address</label><input type="text" id="site" placeholder="e.g. 12 Oak Lane, Dublin"></div>
+</div>
+<label for="notes" style="margin-top:12px">Notes on the quote <span class="hint">optional</span></label>
+<textarea id="notes" rows="2" placeholder="e.g. Price valid for 30 days. Work can start within a week."></textarea>
+<p class="hint">Business name and contact are remembered in this browser and printed on every PDF.</p>
+</section>
+
+<section class="step">
+<h2>Walls</h2>
+<div class="seg" role="group" aria-label="How to enter walls">
+<button type="button" id="mTotal" data-mode="total">Total area</button>
+<button type="button" id="mWalls" data-mode="walls">Each wall separately</button>
+<button type="button" id="mRoom" data-mode="room">Room dimensions</button>
+</div>
+<div id="pTotal" style="margin-top:14px">
+<label for="wallsArea">Wall area (m²)</label>
+<input type="number" id="wallsArea" min="0" step="0.5" inputmode="decimal">
+</div>
+<div id="pWalls">
+<div class="walls" id="wallList"></div>
+<button type="button" class="btn" id="addWall">+ Add wall</button>
+<p class="hint">Openings are windows and doors — they are subtracted from the wall area.</p>
+</div>
+<div id="pRoom" style="margin-top:14px">
+<div class="row">
+<div><label for="rL">Length (m)</label><input type="number" id="rL" min="0" step="0.1" inputmode="decimal"></div>
+<div><label for="rW">Width (m)</label><input type="number" id="rW" min="0" step="0.1" inputmode="decimal"></div>
+<div><label for="rH">Height (m)</label><input type="number" id="rH" min="0" step="0.05" inputmode="decimal"></div>
+<div><label for="rO">Windows and doors (m²)</label><input type="number" id="rO" min="0" step="0.1" inputmode="decimal"></div>
+</div>
+<p class="hint" id="roomHint"></p>
+</div>
+</section>
+
+<section class="step">
+<h2>Ceiling</h2>
+<div class="row">
+<div><label for="ceil">Ceiling area (m²)</label><input type="number" id="ceil" min="0" step="0.5" inputmode="decimal"><p class="hint">0 — ceiling not painted.</p></div>
+<div style="align-self:center"><label class="ck"><input type="checkbox" id="ceilWhite"> Ceiling always white</label></div>
+</div>
+</section>
+
+<section class="step">
+<h2>Colour and coats</h2>
+<div class="seg" role="group" aria-label="Colour">
+<button type="button" id="cWhite" data-color="white">White</button>
+<button type="button" id="cColor" data-color="color">Other colour <span id="colorAddLbl"></span></button>
+</div>
+<div class="swatches" id="swatches"></div>
+<div class="row" style="margin-top:16px">
+<div>
+<label>Number of coats</label>
+<div class="seg" role="group" aria-label="Number of coats" id="coatSeg">
+<button type="button" data-coats="1">1</button><button type="button" data-coats="2">2</button><button type="button" data-coats="3">3</button>
+</div>
+<p class="hint">Dark or strong colours usually need 3.</p>
+</div>
+</div>
+</section>
+
+<section class="step">
+<h2>Extras</h2>
+<div class="checks">
+<label class="ck"><input type="checkbox" id="xPrimer"> Priming <small id="lPrimer"></small></label>
+<label class="ck"><input type="checkbox" id="xRepair"> Minor repairs and filling <small id="lRepair"></small></label>
+<label class="ck"><input type="checkbox" id="xProtect"> Masking with sheeting and tape <small id="lProtect"></small></label>
+<label class="ck"><input type="checkbox" id="xHigh"> High room, over 3 m <small id="lHigh"></small></label>
+<label class="ck"><input type="checkbox" id="xMove"> Moving and covering furniture <small id="lMove"></small></label>
+<label class="ck"><input type="checkbox" id="xPaint"> We supply the paint <small>add materials</small></label>
+</div>
+<div class="row" style="margin-top:12px">
+<div><label for="disc">Discount (%)</label><input type="number" id="disc" min="0" max="50" step="1" inputmode="numeric"></div>
+<div><label for="vat">VAT (%)</label><input type="number" id="vat" min="0" max="30" step="1" inputmode="decimal"><p class="hint">0 — no VAT.</p></div>
+</div>
+</section>
+</div>
+
+<aside class="side" aria-label="Quote">
+<div class="room"><svg id="room" viewBox="0 0 480 330" role="img" aria-label="Room preview in the chosen colour"></svg></div>
+<div class="total"><div><span>Total incl. VAT</span><br><b id="tot">€0</b></div><span id="net"></span></div>
+<div class="facts">
+<div><strong id="fArea">0 m²</strong>to paint</div>
+<div><strong id="fPaint">0 l</strong><span id="fCans"></span></div>
+<div><strong id="fDays">0 days</strong>work, 1 painter</div>
+</div>
+<div class="bars" id="bars"></div>
+<div class="acts"><button type="button" class="btn main" id="pdf">Download PDF quote</button><button type="button" class="btn" id="copy" hidden>Copy quote text</button><button type="button" class="btn" id="reset">Clear</button><span id="msg" role="status"></span></div>
+</aside>
+</div>
+
+<div class="wrap">
+<details id="prices">
+<summary>Price list and paint coverage</summary>
+<div class="row" id="priceRow"></div>
+</details>
+</div>
+</main>
+<footer class="band"><div class="wrap">Starting rates are examples — set your own in the price list. Inputs and rates are saved in this browser.</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const KEY='paintcalc-eur-v1';
+const PRICES=[
+ ['wall','Walls — labour per coat','€/m²',4],
+ ['ceil','Ceiling — labour per coat','€/m²',5],
+ ['colorAdd','Colour surcharge per coat','€/m²',0.8],
+ ['primer','Priming incl. material','€/m²',1.5],
+ ['repair','Minor repairs','€/m²',3],
+ ['protect','Masking (flat fee)','€',40],
+ ['move','Furniture (flat fee)','€',30],
+ ['highPct','High room surcharge','% of labour',20],
+ ['whiteL','White paint','€/l',5],
+ ['colorL','Coloured paint','€/l',9],
+ ['yield','Paint coverage, 1 coat','m²/l',10],
+ ['can','Tin size','l',10],
+ ['rate','Painter output','m²/day',60],
+ ['minOrder','Minimum job, excl. VAT','€',150]
+];
+const SW=['#7fa7b5','#c9b79c','#9bb08f','#d98b6c','#e9d48a','#8a8fb8','#5d6b70'];
+const DEF={mode:'walls',wallsArea:48,walls:[{n:'Window wall',w:4.2,h:2.6,o:2.2},{n:'Opposite wall',w:4.2,h:2.6,o:0},{n:'Side wall',w:3.8,h:2.6,o:1.8},{n:'Side wall 2',w:3.8,h:2.6,o:0}],room:{l:4.2,w:3.8,h:2.6,o:4},ceil:16,ceilWhite:true,color:'color',hex:'#7fa7b5',coats:2,x:{primer:true,repair:false,protect:true,high:false,move:false,paint:true},disc:0,vat:20,biz:{name:'',contact:''},job:{client:'',site:'',notes:''},P:Object.fromEntries(PRICES.map(p=>[p[0],p[3]]))};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+S=Object.assign(structuredClone(DEF),S||{});S.P=Object.assign({},DEF.P,S.P);S.x=Object.assign({},DEF.x,S.x);S.biz=Object.assign({},DEF.biz,S.biz);S.job=Object.assign({},DEF.job,S.job);
+const FIELDS={bizName:['biz','name'],bizContact:['biz','contact'],client:['job','client'],site:['job','site'],notes:['job','notes']};
+const $=id=>document.getElementById(id);
+const n=v=>{v=parseFloat(String(v).replace(',','.'));return isFinite(v)&&v>0?v:0};
+const eur=v=>new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(v);
+const num=v=>new Intl.NumberFormat('en-IE',{maximumFractionDigits:2}).format(v);
+const m2=v=>new Intl.NumberFormat('en-IE',{maximumFractionDigits:1}).format(v)+' m²';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+function wallsArea(){
+ if(S.mode==='total')return n(S.wallsArea);
+ if(S.mode==='room'){const r=S.room;return Math.max(0,2*(n(r.l)+n(r.w))*n(r.h)-n(r.o))}
+ return S.walls.reduce((a,w)=>a+Math.max(0,n(w.w)*n(w.h)-n(w.o)),0);
+}
+function calc(){
+ const P=S.P,c=S.coats,W=wallsArea(),C=n(S.ceil),A=W+C,col=S.color==='color';
+ const colA=col?(W+(S.ceilWhite?0:C)):0;
+ const L=[];
+ L.push(['Painting walls',W*c*P.wall]);
+ if(C)L.push(['Painting ceiling',C*c*P.ceil]);
+ const labor=W*c*P.wall+C*c*P.ceil;
+ if(colA)L.push(['Colour surcharge',colA*c*P.colorAdd,1]);
+ if(S.x.high)L.push(['High room',labor*P.highPct/100,1]);
+ if(S.x.primer)L.push(['Priming',A*P.primer,1]);
+ if(S.x.repair)L.push(['Minor repairs',A*P.repair,1]);
+ if(S.x.protect&&A)L.push(['Masking',P.protect,1]);
+ if(S.x.move&&A)L.push(['Furniture',P.move,1]);
+ const yl=Math.max(P.yield,0.1),can=Math.max(P.can,0.1);
+ const lc=colA*c/yl*1.1,lw=(A-colA)*c/yl*1.1;
+ const cansC=Math.ceil(lc/can-1e-9),cansW=Math.ceil(lw/can-1e-9);
+ if(S.x.paint&&A)L.push(['Paint',(cansW*P.whiteL+cansC*P.colorL)*can,1]);
+ let sub=L.reduce((a,l)=>a+l[1],0);
+ if(A&&sub<P.minOrder){L.push(['Top-up to minimum job',P.minOrder-sub,1]);sub=P.minOrder}
+ const d=sub*Math.min(n(S.disc),100)/100;
+ if(d)L.push(['Discount '+n(S.disc)+'%',-d,2]);
+ const vat=n(S.vat),net=sub-d,gross=net*(1+vat/100);
+ return{W,C,A,L,net,gross,vat,litres:lc+lw,cansC,cansW,days:A*c/Math.max(P.rate,1)};
+}
+
+const hexRgb=h=>{h=String(h).replace('#','');if(h.length===3)h=h.replace(/./g,'$&$&');const v=parseInt(h,16)||0;return[v>>16&255,v>>8&255,v&255]};
+const mix=(h,t)=>'#'+hexRgb(h).map(v=>Math.round(t<0?v*(1+t):v+(255-v)*t)).map(v=>v.toString(16).padStart(2,'0')).join('');
+function drawRoom(r){
+ const wall=S.color==='color'?S.hex:'#f2f0ea',ceil=S.color==='color'&&!S.ceilWhite?S.hex:'#fbfaf7',showC=r.C>0;
+ const s=44,c=.866,W=4,D=3.4,H=2.5,t=.16,ox=229,oy=312;
+ const P=(x,y,z)=>[ox+(x-y)*c*s,oy-(x+y)*.5*s-z*s];
+ const pt=a=>a.map(p=>P(...p).map(v=>v.toFixed(1)).join(',')).join(' ');
+ const pg=(a,f)=>`<polygon points="${pt(a)}" ${f}/>`;
+ const box=(x,y,z,w,d,h,col)=>pg([[x,y,z],[x,y+d,z],[x,y+d,z+h],[x,y,z+h]],`fill="${mix(col,-.28)}"`)+pg([[x,y,z],[x+w,y,z],[x+w,y,z+h],[x,y,z+h]],`fill="${mix(col,-.12)}"`)+pg([[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]],`fill="${col}"`);
+ const [cx,cy]=P(1.05,.95,0),rx=.34*s,ry=.2*s,th=.52*s;
+ const pill=(x,y,txt,o=1)=>{const w=txt.length*8.4+22;return`<g opacity="${o}"><rect x="${(x-w/2).toFixed(1)}" y="${(y-14).toFixed(1)}" width="${w.toFixed(1)}" height="28" rx="14" fill="#16181a"/><text x="${x.toFixed(1)}" y="${(y+5).toFixed(1)}" fill="#fff" text-anchor="middle">${txt}</text></g>`};
+ const [lx,ly]=P(.55,D,.42),[kx,ky]=P(W/2,D/2,H);
+ const planks=[...Array(11)].map((_,i)=>{const y=(i+1)*D/12;return`<line x1="${P(0,y,0)[0].toFixed(1)}" y1="${P(0,y,0)[1].toFixed(1)}" x2="${P(W,y,0)[0].toFixed(1)}" y2="${P(W,y,0)[1].toFixed(1)}" stroke="#a9805a" stroke-opacity=".35"/>`}).join('');
+ $('room').innerHTML=`<defs>
+<radialGradient id="bgG" cx=".5" cy=".55" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="wL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(wall,.1)}"/><stop offset="1" stop-color="${mix(wall,-.08)}"/></linearGradient>
+<linearGradient id="wR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(wall,-.1)}"/><stop offset="1" stop-color="${mix(wall,-.24)}"/></linearGradient>
+<linearGradient id="fl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9b88f"/><stop offset="1" stop-color="#bf966b"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc3e6"/><stop offset="1" stop-color="#e3f1f8"/></linearGradient>
+<linearGradient id="tin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d939a"/><stop offset=".45" stop-color="#eef0f2"/><stop offset="1" stop-color="#7b8188"/></linearGradient>
+</defs>
+<rect width="480" height="330" fill="url(#bgG)"/>
+${pg([[0,0,-.2],[W+t,0,-.2],[W+t+.5,D+t+.5,-.2],[0,D+t,-.2]],'fill="#000" opacity=".08"')}
+${pg([[0,0,-.18],[W+t,0,-.18],[W+t,0,0],[0,0,0]],'fill="#8f6a48"')}${pg([[0,0,-.18],[0,D+t,-.18],[0,D+t,0],[0,0,0]],'fill="#a27a55"')}
+${pg([[0,0,0],[W,0,0],[W,D,0],[0,D,0]],'fill="url(#fl)"')}${planks}
+${pg([[1.15,D,0],[2.45,D,0],[2.95,D-1.7,0],[1.65,D-1.7,0]],'fill="#fff" opacity=".22"')}
+${pg([[0,D,0],[W,D,0],[W,D,H],[0,D,H]],'fill="url(#wL)"')}
+${pg([[W,0,0],[W,D,0],[W,D,H],[W,0,H]],'fill="url(#wR)"')}
+${pg([[W,D,0],[W,D,H],[W-.02,D-.02,H],[W-.02,D-.02,0]],`fill="${mix(wall,-.3)}" opacity=".5"`)}
+${pg([[1.1,D,.85],[2.5,D,.85],[2.5,D,2.15],[1.1,D,2.15]],'fill="#fff"')}
+${pg([[1.18,D,.93],[2.42,D,.93],[2.42,D,2.07],[1.18,D,2.07]],'fill="url(#sky)"')}
+${pg([[1.78,D,.93],[1.82,D,.93],[1.82,D,2.07],[1.78,D,2.07]],'fill="#fff"')}
+${pg([[1.25,D,1.0],[1.55,D,1.0],[1.3,D,2.0],[1.25,D,2.0]],'fill="#fff" opacity=".5"')}
+${pg([[1.02,D,.8],[2.58,D,.8],[2.58,D-.12,.8],[1.02,D-.12,.8]],'fill="#fff"')}
+${pg([[W,.55,0],[W,1.5,0],[W,1.5,2.1],[W,.55,2.1]],'fill="#fff"')}
+${pg([[W-.01,.62,0],[W-.01,1.43,0],[W-.01,1.43,2.03],[W-.01,.62,2.03]],'fill="#e4ddd0"')}
+${pg([[W-.02,.72,1.0],[W-.02,.86,1.0],[W-.02,.86,1.05],[W-.02,.72,1.05]],'fill="#3a3f45"')}
+${pg([[0,D,0],[W,D,0],[W,D,.1],[0,D,.1]],'fill="#fff" opacity=".9"')}
+${pg([[W,0,0],[W,.55,0],[W,.55,.1],[W,0,.1]],'fill="#fff" opacity=".8"')}${pg([[W,1.5,0],[W,D,0],[W,D,.1],[W,1.5,.1]],'fill="#fff" opacity=".8"')}
+${pg([[0,D,0],[0,D+t,0],[0,D+t,H],[0,D,H]],'fill="#d6d1c7"')}
+${pg([[W,0,0],[W+t,0,0],[W+t,0,H],[W,0,H]],'fill="#c9c3b8"')}
+${pg([[0,D,H],[W+t,D,H],[W+t,D+t,H],[0,D+t,H]],'fill="#fafaf8"')}${pg([[W,0,H],[W+t,0,H],[W+t,D+t,H],[W,D+t,H]],'fill="#f1efea"')}
+${box(2.15,.45,0,1.0,.66,.07,'#3a3f45')}${pg([[2.22,.62,.071],[3.08,.62,.071],[3.08,1.04,.071],[2.22,1.04,.071]],`fill="${wall}"`)}
+${box(2.45,.5,.07,.24,.6,.2,mix(wall,-.05))}
+<line x1="${P(2.57,.8,.27)[0]}" y1="${P(2.57,.8,.27)[1]}" x2="${P(1.95,.1,.9)[0]}" y2="${P(1.95,.1,.9)[1]}" stroke="#2b2f34" stroke-width="4" stroke-linecap="round"/>
+<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#000" opacity=".15" transform="translate(6 4)"/>
+<path d="M${cx-rx} ${cy-th} V${cy} A${rx} ${ry} 0 0 0 ${cx+rx} ${cy} V${cy-th} Z" fill="url(#tin)"/>
+<path d="M${cx-rx} ${cy-th*.72} V${cy-th*.22} A${rx} ${ry} 0 0 0 ${cx+rx} ${cy-th*.22} V${cy-th*.72} A${rx} ${ry} 0 0 1 ${cx-rx} ${cy-th*.72} Z" fill="${wall}"/>
+<ellipse cx="${cx}" cy="${cy-th}" rx="${rx}" ry="${ry}" fill="#d9dce0" stroke="#9aa0a6"/>
+<ellipse cx="${cx}" cy="${cy-th}" rx="${rx*.78}" ry="${ry*.78}" fill="${wall}"/>
+${showC?pg([[0,0,H],[W,0,H],[W,D,H],[0,D,H]],`fill="${ceil}" fill-opacity=".42" stroke="#fff" stroke-width="2"`)+pg([[0,0,H],[W,0,H],[W,0,H-.08],[0,0,H-.08]],`fill="${mix(ceil,-.15)}" opacity=".9"`)+pg([[0,0,H],[0,D,H],[0,D,H-.08],[0,0,H-.08]],`fill="${mix(ceil,-.25)}" opacity=".9"`)
+ +`<line x1="${P(W/2,D/2,H)[0]}" y1="${P(W/2,D/2,H)[1]}" x2="${P(W/2,D/2,H-.55)[0]}" y2="${P(W/2,D/2,H-.55)[1]}" stroke="#2b2f34" stroke-width="1.5"/><path d="M${P(W/2,D/2,H-.55)[0]-13} ${P(W/2,D/2,H-.55)[1]+9} a13 9 0 0 1 26 0 z" fill="#2b2f34"/><ellipse cx="${P(W/2,D/2,H-.55)[0]}" cy="${P(W/2,D/2,H-.55)[1]+9}" rx="13" ry="3" fill="#ffe9a8"/>`
+ :pg([[0,0,H],[W,0,H],[W,D,H],[0,D,H]],'fill="none" stroke="#8a8f94" stroke-width="1.5" stroke-dasharray="6 6"')}
+<g font-family="Archivo,sans-serif" font-weight="800" font-size="14">
+${pill(kx,ky-22,showC?'ceiling '+m2(r.C):'no ceiling',showC?1:.6)}
+${pill(lx,ly,'walls '+m2(r.W))}
+</g>`;
+}
+
+function renderWalls(){
+ $('wallList').innerHTML=S.walls.map((w,i)=>`<div class="wall" data-i="${i}">
+<div class="nm"><label for="wn${i}">Name</label><input type="text" id="wn${i}" data-k="n" value="${esc(w.n)}"></div>
+<div><label for="ww${i}">Width m</label><input type="number" id="ww${i}" data-k="w" min="0" step="0.1" inputmode="decimal" value="${esc(w.w)}"></div>
+<div><label for="wh${i}">Height m</label><input type="number" id="wh${i}" data-k="h" min="0" step="0.05" inputmode="decimal" value="${esc(w.h)}"></div>
+<div><label for="wo${i}">Openings m²</label><input type="number" id="wo${i}" data-k="o" min="0" step="0.1" inputmode="decimal" value="${esc(w.o)}"></div>
+<button type="button" class="btn x" data-del="${i}" aria-label="Remove ${esc(w.n)}">×</button>
+<output id="wa${i}"></output></div>`).join('');
+}
+
+function update(){
+ const r=calc(),P=S.P;
+ S.walls.forEach((w,i)=>{const o=$('wa'+i);if(o)o.textContent=m2(Math.max(0,n(w.w)*n(w.h)-n(w.o)))});
+ const rm=S.room;$('roomHint').textContent=`4 walls: ${m2(r.W)}, floor and ceiling: ${m2(n(rm.l)*n(rm.w))}`;
+ $('tot').textContent=eur(r.gross);
+ $('net').textContent=r.vat?`${eur(r.net)} + VAT ${r.vat}%`:`${eur(r.net)}, no VAT`;
+ $('fArea').textContent=m2(r.A);
+ $('fPaint').textContent=new Intl.NumberFormat('en-IE',{maximumFractionDigits:1}).format(r.litres)+' l paint';
+ const cans=[r.cansW?`${r.cansW}× white`:'',r.cansC?`${r.cansC}× colour`:''].filter(Boolean).join(', ');
+ $('fCans').textContent=cans?`${cans}, ${num(P.can)} l tins`:'—';
+ const d=Math.max(.5,Math.ceil(r.days*2)/2);
+ $('fDays').textContent=r.A?(d+(d===1?' day':' days')):'0 days';
+ const max=Math.max(...r.L.map(l=>Math.abs(l[1])),1);
+ $('bars').innerHTML=r.L.map(l=>`<div class="bar ${l[2]===1?'add':l[2]===2?'neg':''}"><span>${esc(l[0])}</span><span>${eur(l[1])}</span><i><em style="width:${Math.abs(l[1])/max*100}%"></em></i></div>`).join('');
+ $('colorAddLbl').textContent=`+€${num(P.colorAdd)}/m²`;
+ $('lPrimer').textContent=`€${num(P.primer)}/m²`;$('lRepair').textContent=`€${num(P.repair)}/m²`;
+ $('lProtect').textContent=eur(P.protect);$('lMove').textContent=eur(P.move);$('lHigh').textContent='+'+num(P.highPct)+'%';
+ document.documentElement.style.setProperty('--paint',S.hex);
+ drawRoom(r);save();
+}
+
+function sync(){
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===S.mode);
+ for(const b of document.querySelectorAll('[data-color]'))b.setAttribute('aria-pressed',b.dataset.color===S.color);
+ for(const b of document.querySelectorAll('[data-coats]'))b.setAttribute('aria-pressed',+b.dataset.coats===S.coats);
+ $('pTotal').hidden=S.mode!=='total';$('pWalls').hidden=S.mode!=='walls';$('pRoom').hidden=S.mode!=='room';
+ $('swatches').hidden=S.color!=='color';
+ $('swatches').innerHTML=SW.map(c=>`<button type="button" class="sw" style="background:${c}" data-hex="${c}" aria-label="Colour ${c}" aria-pressed="${c===S.hex}"></button>`).join('')+`<input type="color" id="hex" value="${esc(S.hex)}" aria-label="Custom preview colour"><span class="hint" style="margin:0">preview only</span>`;
+ $('wallsArea').value=S.wallsArea;$('ceil').value=S.ceil;$('ceilWhite').checked=S.ceilWhite;
+ $('rL').value=S.room.l;$('rW').value=S.room.w;$('rH').value=S.room.h;$('rO').value=S.room.o;
+ for(const k in S.x)$('x'+k[0].toUpperCase()+k.slice(1)).checked=S.x[k];
+ $('disc').value=S.disc;$('vat').value=S.vat;
+ for(const id in FIELDS)$(id).value=S[FIELDS[id][0]][FIELDS[id][1]];
+ $('priceRow').innerHTML=PRICES.map(p=>`<div><label for="p_${p[0]}">${p[1]} <span class="hint">${p[2]}</span></label><input type="number" id="p_${p[0]}" data-p="${p[0]}" min="0" step="any" inputmode="decimal" value="${esc(S.P[p[0]])}"></div>`).join('');
+ renderWalls();update();
+}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.mode){S.mode=b.dataset.mode;if(S.mode==='room'&&n(S.room.l)&&n(S.room.w))S.ceil=+(n(S.room.l)*n(S.room.w)).toFixed(2);sync()}
+ else if(b.dataset.color){S.color=b.dataset.color;sync()}
+ else if(b.dataset.coats){S.coats=+b.dataset.coats;sync()}
+ else if(b.dataset.hex){S.hex=b.dataset.hex;sync()}
+ else if(b.dataset.del){S.walls.splice(+b.dataset.del,1);renderWalls();update()}
+ else if(b.id==='addWall'){const l=S.walls[S.walls.length-1];S.walls.push({n:'Wall '+(S.walls.length+1),w:l?l.w:4,h:l?l.h:2.6,o:0});renderWalls();update();$('ww'+(S.walls.length-1)).focus()}
+ else if(b.id==='pdf')makePdf();
+ else if(b.id==='reset'){const P=S.P,vat=S.vat,biz=S.biz;S=structuredClone(DEF);S.P=P;S.vat=vat;S.biz=biz;S.walls=[{n:'Wall 1',w:'',h:2.6,o:0}];S.wallsArea=0;S.ceil=0;sync()}
+ else if(b.id==='copy')copy();
+});
+document.addEventListener('input',e=>{
+ const t=e.target,id=t.id;
+ if(t.dataset.k){const w=S.walls[+t.closest('.wall').dataset.i];w[t.dataset.k]=t.value;update();return}
+ if(t.dataset.p){S.P[t.dataset.p]=n(t.value);update();return}
+ if(FIELDS[id]){S[FIELDS[id][0]][FIELDS[id][1]]=t.value;save();return}
+ if(id==='hex'){S.hex=t.value;for(const s of document.querySelectorAll('.sw'))s.setAttribute('aria-pressed',s.dataset.hex===S.hex);update();return}
+ if(id==='wallsArea')S.wallsArea=t.value;
+ else if(id==='ceil')S.ceil=t.value;
+ else if(id==='ceilWhite')S.ceilWhite=t.checked;
+ else if(/^r[LWHO]$/.test(id)){S.room[{rL:'l',rW:'w',rH:'h',rO:'o'}[id]]=t.value;if(id==='rL'||id==='rW'){S.ceil=+(n(S.room.l)*n(S.room.w)).toFixed(2);$('ceil').value=S.ceil}}
+ else if(id.startsWith('x')&&t.type==='checkbox')S.x[id[1].toLowerCase()+id.slice(2)]=t.checked;
+ else if(id==='disc')S.disc=t.value;
+ else if(id==='vat')S.vat=t.value;
+ else return;
+ update();
+});
+
+async function copy(){
+ const r=calc();
+ const lines=[`Painting quote`,``,`Walls: ${m2(r.W)}`+(r.C?`, ceiling: ${m2(r.C)}`:''),`Colour: ${S.color==='color'?'custom colour':'white'}, ${S.coats} ${S.coats===1?'coat':'coats'}`,``,
+ ...r.L.map(l=>`${l[0]}: ${eur(l[1])}`),``,`Subtotal excl. VAT: ${eur(r.net)}`,...(r.vat?[`VAT ${r.vat}%: ${eur(r.gross-r.net)}`]:[]),`Total: ${eur(r.gross)}`,``,`Estimated time: ${$('fDays').textContent}.`];
+ try{await navigator.clipboard.writeText(lines.join('\n'));$('msg').textContent='Copied — paste into a text or email.'}
+ catch(e){$('msg').textContent='The browser did not allow copying.'}
+}
+
+let DL=null;
+const pad=v=>String(v).padStart(2,'0');
+const T=s=>String(s).replace(/€/g,'EUR ').replace(/[—–]/g,'-').replace(/[^\x20-\xff\n]/g,'');
+const eur2=v=>'EUR '+new Intl.NumberFormat('en-IE',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v);
+function roomPng(){
+ return new Promise(res=>{
+  try{
+   const svg=$('room').cloneNode(true);svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.setAttribute('width','960');svg.setAttribute('height','660');
+   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
+   const img=new Image();
+   img.onload=()=>{try{const cv=document.createElement('canvas');cv.width=960;cv.height=660;const g=cv.getContext('2d');g.fillStyle='#f3f1ec';g.fillRect(0,0,960,660);g.drawImage(img,0,0,960,660);URL.revokeObjectURL(url);res(cv.toDataURL('image/jpeg',.9))}catch(e){res(null)}};
+   img.onerror=()=>res(null);img.src=url;
+  }catch(e){res(null)}
+ });
+}
+async function makePdf(){
+ const msg=$('msg');
+ if(!window.jspdf){msg.textContent='PDF library did not load — check the connection and reload.';return}
+ if(!DL){msg.textContent='PDF download is not available in this view.';return}
+ msg.textContent='Preparing PDF…';
+ const r=calc(),img=await roomPng(),now=new Date();
+ const date=`${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()}`;
+ const no=`Q-${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+ const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),M=18,R=192;
+ const biz=S.biz.name.trim()||'Painting quote';
+ doc.setFillColor(242,194,48);doc.rect(0,0,210,40,'F');
+ doc.setTextColor(26,22,8);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(T(biz),M,18,{maxWidth:110});
+ doc.setFont('helvetica','normal');doc.setFontSize(10);if(S.biz.contact.trim())doc.text(T(S.biz.contact),M,27,{maxWidth:110});
+ doc.setFont('helvetica','bold');doc.setFontSize(22);doc.text('QUOTE',R,18,{align:'right'});
+ doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(`No. ${no}`,R,26,{align:'right'});doc.text(`Date: ${date}`,R,31,{align:'right'});
+ let y=52;doc.setTextColor(22,24,26);
+ const kv=(k,v)=>{doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(93,98,102);doc.text(k.toUpperCase(),M,y);doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor(22,24,26);const ls=doc.splitTextToSize(T(v),88);doc.text(ls,M,y+5);y+=8+ls.length*5};
+ if(S.job.client.trim())kv('Prepared for',S.job.client);
+ if(S.job.site.trim())kv('Job address',S.job.site);
+ kv('Scope',`Walls ${m2(r.W)}${r.C?`, ceiling ${m2(r.C)}`:''}. ${S.color==='color'?'Custom colour':'White'}, ${S.coats} ${S.coats===1?'coat':'coats'}.`);
+ kv('Estimated time',`${$('fDays').textContent}, 1 painter`);
+ if(S.x.paint&&r.A)kv('Paint included',`${$('fPaint').textContent} (${$('fCans').textContent})`);
+ if(img)doc.addImage(img,'JPEG',114,48,78,53.6);
+ y=Math.max(y,108)+4;
+ doc.setDrawColor(22,24,26);doc.setLineWidth(.6);doc.line(M,y,R,y);y+=6;
+ doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Item',M,y);doc.text('Amount',R,y,{align:'right'});y+=3;
+ doc.setLineWidth(.2);doc.setDrawColor(200,198,192);doc.line(M,y,R,y);
+ doc.setFont('helvetica','normal');doc.setFontSize(11);
+ for(const l of r.L){y+=8;doc.text(T(l[0]),M,y);doc.text(eur2(l[1]),R,y,{align:'right'});doc.line(M,y+3,R,y+3)}
+ y+=12;
+ const tot=(k,v)=>{doc.text(k,130,y);doc.text(v,R,y,{align:'right'});y+=7};
+ tot('Subtotal excl. VAT',eur2(r.net));
+ if(r.vat)tot(`VAT ${r.vat}%`,eur2(r.gross-r.net));
+ y+=1;doc.setFillColor(22,24,26);doc.rect(124,y-6,R-124+4,13,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(13);
+ doc.text('Total',129,y+2.5);doc.text(eur2(r.gross),R,y+2.5,{align:'right'});doc.setTextColor(22,24,26);y+=18;
+ if(S.job.notes.trim()){doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(93,98,102);doc.text('NOTES',M,y);doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.setTextColor(22,24,26);const ls=doc.splitTextToSize(T(S.job.notes),R-M);doc.text(ls,M,y+5);y+=6+ls.length*5}
+ doc.setFontSize(9);doc.setTextColor(93,98,102);doc.text(T(`${biz}${S.biz.contact.trim()?'  ·  '+S.biz.contact:''}`),M,285);doc.text('Colour in the picture is a preview only.',R,285,{align:'right'});
+ const fname=`${no} ${(S.job.client.trim()||'quote').replace(/[^\w\- ]+/g,'').slice(0,40)}.pdf`;
+ try{await DL.save({filename:fname,data:doc.output('arraybuffer')});msg.textContent='PDF saved — attach it to your email.'}
+ catch(e){msg.textContent=e&&e.code==='declined'?'Download cancelled.':e&&e.code==='rate_limited'?'A download is already waiting — try again in a moment.':'PDF could not be saved here.'}
+}
+if(!window.claude?.use){$('pdf').hidden=true;$('copy').hidden=false}
+else window.claude.use('downloads').then(d=>{DL=d;if(!d){$('pdf').hidden=true;$('copy').hidden=false}}).catch(()=>{$('pdf').hidden=true;$('copy').hidden=false});
+
+sync();
+}
+</script>
+</body>
+</html>
