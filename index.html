@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painting calculator</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
-<meta name="description" content="Painting quote calculator: walls, ceiling, colour and coats to a branded PDF quote in euros. Painters sign in with Google to keep their quote history, logo and prices.">
+<meta name="description" content="Painting quote calculator: walls, ceiling, colour and coats to a branded PDF quote in euros. Painters keep a quote history, logo and prices in the browser, or sign in with Google to sync them.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -80,9 +80,8 @@ nav a[aria-current=page]{background:var(--tape);color:var(--tapeInk)}
 .who .btn{border-color:var(--tapeInk);color:var(--tapeInk)}
 .btn.g{background:#fff;color:#1f1f1f;border-color:#dadce0}
 .btn.big{min-height:52px;padding:10px 24px;font-size:17px}
-.gate{max-width:560px;margin:24px auto 40px;text-align:center;padding:32px 24px;border-radius:14px;background:var(--panel)}
-.gate h2{font-size:clamp(26px,4vw,34px);line-height:1.1}
-.gate p{margin:0 auto 20px;max-width:46ch}
+.gate{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:10px;background:var(--panel);margin-bottom:20px}
+.gate div{flex:1 1 320px}.mig{background:var(--tape);color:var(--tapeInk)}.mig p{color:inherit;opacity:.85}.mig .acts{flex:0 1 auto}.gate p{margin:2px 0 0;max-width:70ch;color:var(--mute);font-size:15px}.gate .hint:empty{display:none}
 .invite{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.invite input{flex:1 1 240px;font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .invites{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .invites li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:var(--panel);border-radius:8px;overflow-wrap:anywhere}
@@ -138,7 +137,7 @@ dialog{max-width:480px;border:2px solid var(--ink);border-radius:12px;background
 <label for="notes" style="margin-top:12px">Notes on the quote <span class="hint">optional</span></label>
 <textarea id="notes" rows="2" placeholder="e.g. Price valid for 30 days. Work can start within a week."></textarea>
 <p class="hint">Business name and contact are remembered in this browser and printed on every PDF.</p>
-<p class="hint" id="localNote">Not signed in: your quote and settings live only in this browser (local storage). Clearing browser data or switching device loses them — sign in via the <a href="#admin">admin panel</a> to keep them on your account.</p>
+<p class="hint" id="localNote">Not signed in: quotes, history and settings live only in this browser. Clearing browser data or switching device loses them — invited painters can sign in from the <a href="#admin">admin panel</a> to keep them on their account.</p>
 </section>
 
 <section class="step">
@@ -231,13 +230,18 @@ dialog{max-width:480px;border:2px solid var(--ink);border-radius:12px;background
 <div class="acct" id="acct"><b id="acctT">Checking your account…</b><span id="acctS"></span></div>
 
 <section class="gate" id="gate" hidden>
-<h2>Painters sign in here</h2>
-<p>Your quote history, logo, prices and extra options are kept on your account and follow you to every device. Access is by invitation — use the Google account your invite was sent to.</p>
-<button type="button" class="btn g big" data-signin>Sign in with Google</button>
-<p class="hint" id="gateMsg" role="status"></p>
+<div><b>Working without an account</b>
+<p>Your quote history, logo, prices and options are saved in this browser only. Invited painters can sign in to use their account on every device; after signing in you choose whether to move what you made here to the account.</p>
+<p class="hint" id="gateMsg" role="status"></p></div>
+<button type="button" class="btn g" data-signin id="gateBtn">Sign in with Google</button>
 </section>
 
 <div id="admBody">
+<section class="gate mig" id="mig" hidden>
+<div><b id="migT">This browser has data from before you signed in</b>
+<p id="migP"></p><p class="hint" id="migMsg" role="status"></p></div>
+<div class="acts"><button type="button" class="btn main" id="migQ">Move quotes to my account</button><button type="button" class="btn" id="migS">Use this browser’s logo and prices</button><button type="button" class="btn" id="migX">Not now</button></div>
+</section>
 <section class="step" id="team" hidden>
 <h2>Painters with access</h2>
 <p class="hint" style="margin:0 0 12px">Only these Google accounts can sign in. Removing someone stops their access straight away; their quotes stay stored.</p>
@@ -285,7 +289,7 @@ dialog{max-width:480px;border:2px solid var(--ink);border-radius:12px;background
 </div>
 </div></main>
 <dialog id="ovr" aria-labelledby="ovrT"><form method="dialog"><h2 id="ovrT">Save changes</h2><p id="ovrP"></p><div class="acts"><button class="btn main" value="new">Save as new quote</button><button class="btn" value="over">Overwrite the old one</button><button class="btn" value="cancel">Cancel</button></div></form></dialog>
-<footer class="band"><div class="wrap" id="foot">Starting rates are examples. Painters sign in to use their own prices, logo and quote history.</div></footer>
+<footer class="band"><div class="wrap" id="foot">Starting rates are examples — set your own in the admin panel.</div></footer>
 
 <script src="config.js"></script>
 <script src="calc.js"></script>
@@ -305,7 +309,10 @@ const eur=v=>new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',mini
 const num=v=>new Intl.NumberFormat('en-IE',{maximumFractionDigits:2}).format(v);
 const m2=v=>new Intl.NumberFormat('en-IE',{maximumFractionDigits:1}).format(v)+' m²';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* KEY holds the browser's own data (no account) and is never written while someone is signed in.
+   Each signed-in account works in its own key, removed on sign-out, so accounts never see each other's or the browser's data. */
+const ACCKEY='paintcalc-acct-v1:';let STORE_KEY=KEY;
+const save=()=>{try{localStorage.setItem(STORE_KEY,JSON.stringify(S))}catch(e){}};
 const wallsArea=()=>PC.wallsArea(S),calc=()=>PC.calc(S);
 const floorArea=()=>+(n(S.room.l)*n(S.room.w)).toFixed(2);
 const rate=(v,suf)=>(v<0?'−':'')+'€'+num(Math.abs(v))+(suf||'');
@@ -498,7 +505,7 @@ $('logoIn').addEventListener('change',e=>{
   if(d.length>150000){g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,w,h);d=cv.toDataURL('image/jpeg',.85)}
   URL.revokeObjectURL(url);S.logo=d;touch('logo');renderLogo();update();
  };
- img.onerror=()=>{URL.revokeObjectURL(url);$('acctS').textContent='That file could not be read as an image.'};
+ img.onerror=()=>{URL.revokeObjectURL(url);$(USER?'acctS':'gateMsg').textContent='That file could not be read as an image.'};
  img.src=url;
 });
 
@@ -508,14 +515,14 @@ async function copy(){
  ...r.L.map(l=>`${l[0]}: ${eur(l[1])}`),``,`Subtotal excl. VAT: ${eur(r.net)}`,...(r.vat?[`VAT ${num(r.vat)}%: ${eur(r.vatAmt)}`]:[]),`Total: ${eur(r.gross)}`,``,`Estimated time: ${$('fDays').textContent}.`];
  try{await navigator.clipboard.writeText(lines.join('\n'));$('msg').textContent='Copied — paste into a text or email.'}
  catch(e){$('msg').textContent='The browser did not allow copying.';return}
- if(USER)commitQuote().then(res=>{if(res===null)$('msg').textContent='Copied. Not saved to history.'});
+ commitQuote().then(res=>{if(res===null)$('msg').textContent='Copied. Not saved to history.'});
 }
 
 /* ---------- accounts (Supabase), quote history and sync ---------- */
 const QKEY='paintcalc-quotes-v1';
 const CFG=window.PAINTCALC_CONFIG||{};
 const PAGE=100,EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-let SB=null,USER=null,QUOTES=[],STATS=null,QMORE=false,profReady=false,lastProf='',ptimer=0,wq=Promise.resolve(),loadSeq=0;
+let AUTH_READY=false,SB=null,USER=null,QUOTES=[],STATS=null,QMORE=false,profReady=false,lastProf='',ptimer=0,wq=Promise.resolve(),loadSeq=0;
 /* Profile sync. TOUCHED remembers which profile fields were edited here and are not yet confirmed saved
    (key -> edit counter). A reload from the server never overwrites them, and edits made while the
    account is still loading (profReady=false) are saved as soon as it is. */
@@ -550,6 +557,10 @@ function applyProfile(d,local){
  }
  sync();
 }
+/* Without an account the history lives in this browser (QKEY); it moves to the account on first sign-in. */
+const localQuotes=()=>{try{const a=JSON.parse(localStorage.getItem(QKEY));return Array.isArray(a)?a.filter(q=>q&&typeof q.no==='string'&&q.state):[]}catch(e){return[]}};
+const LOCAL_MAX=200;
+const saveLocalQuotes=a=>{try{localStorage.setItem(QKEY,JSON.stringify(a));return true}catch(e){return false}};
 const qno=()=>{const d=new Date(),r=crypto.getRandomValues(new Uint8Array(3));return`Q-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-${Array.from(r,v=>v.toString(36).padStart(2,'0')).join('').slice(0,4).toUpperCase()}`};
 function askOverwrite(no){
  return new Promise(res=>{
@@ -562,7 +573,7 @@ function askOverwrite(no){
 /* Saves the quote in the calculator. Returns 'saved', 'same' (opened and untouched), false (failed) or null (cancelled).
    A quote opened from history is never overwritten silently: changes ask "save as new / overwrite". */
 async function commitQuote(){
- if(!USER){$('msg').textContent='Sign in to keep a quote history.';return false}
+ if(!AUTH_READY){$('msg').textContent='Still checking whether you are signed in — try again in a moment.';return false}
  const r=calc();if(!r.A){$('msg').textContent='Enter some wall or ceiling area first.';return false}
  if(S.src&&S.qno===S.src){
   if(stable(snapshotState())===S.srcSnap)return 'same';
@@ -574,7 +585,14 @@ async function commitQuote(){
  }
  if(!S.qno)S.qno=qno();
  const old=QUOTES.find(x=>x.no===S.qno);
- const q={user_id:USER.id,no:S.qno,created:old?old.created:new Date().toISOString(),client:S.job.client.trim().slice(0,200),site:S.job.site.trim().slice(0,300),total:r.gross,net:r.net,area:Math.round(r.A*10)/10,state:snapshotState()};
+ const q={no:S.qno,created:old?old.created:new Date().toISOString(),client:S.job.client.trim().slice(0,200),site:S.job.site.trim().slice(0,300),total:r.gross,net:r.net,area:Math.round(r.A*10)/10,state:snapshotState()};
+ if(!USER){
+  const list=[q,...localQuotes().filter(x=>x.no!==q.no)].sort((a,b)=>new Date(b.created)-new Date(a.created));
+  if(list.length>LOCAL_MAX){$('msg').textContent=`Not saved: this browser keeps up to ${LOCAL_MAX} quotes. Delete old ones in the admin panel, or sign in.`;return false}
+  if(!saveLocalQuotes(list)){$('msg').textContent='This browser is out of storage — delete old quotes in the admin panel.';return false}
+  QUOTES=list;renderHistory();return 'saved';
+ }
+ q.user_id=USER.id;
  const {error}=await SB.from('quotes').upsert(q);
  if(error){$('msg').textContent=error.code==='23514'||error.code==='P0001'?'Could not save: the quote is too large or you reached the limit of saved quotes.':'Could not save to history just now.';return false}
  QUOTES=[q,...QUOTES.filter(x=>x.no!==q.no)].sort((a,b)=>new Date(b.created)-new Date(a.created));renderHistory();loadStats();return 'saved';
@@ -589,6 +607,7 @@ function openQuote(no){
  return true;
 }
 async function deleteQuote(no){
+ if(!USER){QUOTES=localQuotes().filter(x=>x.no!==no);saveLocalQuotes(QUOTES);renderHistory();return}
  const {error}=await SB.from('quotes').delete().eq('no',no);
  if(error){acct(true,'Could not delete just now.');return}
  QUOTES=QUOTES.filter(x=>x.no!==no);renderHistory();loadStats();
@@ -620,7 +639,7 @@ function renderHistory(){
  }
  $('sCount').textContent=cnt;$('sMonth').textContent=eur(mon);$('sAvg').textContent=eur(avg);
  $('histNote').textContent=(STATS?'Totals above count all your quotes. ':'');
- $('histNote').textContent+=(STATS?'':(QUOTES.length?`Totals cover only the ${QUOTES.length} loaded quotes (run the latest supabase/schema.sql to count all). `:''))+(QMORE?`Showing the latest ${QUOTES.length}${STATS?' of '+STATS.count:''}; search covers the loaded ones.`:'');
+ $('histNote').textContent+=(STATS||!USER?'':(QUOTES.length?`Totals cover only the ${QUOTES.length} loaded quotes (run the latest supabase/schema.sql to count all). `:''))+(QMORE?`Showing the latest ${QUOTES.length}${STATS?' of '+STATS.count:''}; search covers the loaded ones.`:'');
  $('moreQ').hidden=!QMORE;
  $('histEmpty').hidden=QUOTES.length>0;$('hist').hidden=!QUOTES.length;
  $('histBody').innerHTML=rows.map(q=>{const d=new Date(q.created);return`<tr><td>${esc(q.no)}</td><td>${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}</td><td>${esc(q.client||'—')}</td><td>${esc(q.site||'—')}</td><td class="r">${eur(n(q.total))}</td><td><div class="tact"><button type="button" class="btn" data-open="${esc(q.no)}">Open</button><button type="button" class="btn" data-qpdf="${esc(q.no)}">PDF</button><button type="button" class="btn" data-qdel="${esc(q.no)}">Delete</button></div></td></tr>`}).join('')||(QUOTES.length?'<tr><td colspan="6">No quotes match.</td></tr>':'');
@@ -632,8 +651,8 @@ function acct(on,sub,title){
 }
 function showAuth(){
  const on=!!USER;
- $('gate').hidden=on;$('admBody').hidden=!on;$('acct').hidden=!on;
- $('signIn').hidden=on||!SB;$('signOut').hidden=!on;$('saveQ').hidden=!on;$('localNote').hidden=on;
+ $('gate').hidden=on;$('admBody').hidden=false;$('acct').hidden=!on;$('gateBtn').hidden=!SB;
+ $('signIn').hidden=on||!SB;$('signOut').hidden=!on;$('saveQ').hidden=false;$('localNote').hidden=on;if(!on)$('team').hidden=true;
  $('whoT').textContent=on?(USER.email||''):'';
 }
 async function signIn(){
@@ -660,9 +679,59 @@ async function loadAccount(){
   if(srv!==lastProf){applyProfile(p.data,profile());lastProf=srv}
  }else lastProf='';
  profReady=true;schedProfile(); // saves whatever still differs from the server (edits made while loading, first sign-in)
- QUOTES=q.data||[];QMORE=QUOTES.length===PAGE;renderHistory();loadStats();
+ QUOTES=q.data||[];QMORE=QUOTES.length===PAGE;renderHistory();
+ loadStats();renderMig();
  $('team').hidden=!(a.data&&a.data.length);if(!$('team').hidden)loadInvites();
  acct(true,'Quotes, logo, prices and options are saved to your account and follow you to every device. Only you can see them.',`Signed in as ${USER.email}`);
+}
+/* Data made without an account stays in this browser. After signing in the painter chooses, in the #mig box,
+   whether to move those quotes to the account and whether to use this browser's logo/prices there. Nothing moves
+   on its own, so a shared computer never copies one person's quotes into another person's account.
+   The browser's own settings stay untouched in KEY while an account is signed in (see save()). */
+const SPLIT='paintcalc-split-v1';
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const loadState=k=>{try{return PC.normalizeState(JSON.parse(lsGet(k)))}catch(e){return PC.defaultState()}};
+// The browser's own logo/prices/options, or null when they are just the defaults.
+const localProfile=()=>{const t=loadState(KEY),d=PC.defaultState(),pick=x=>({biz:x.biz,logo:x.logo,P:x.P,extras:x.extras});
+ return stable(pick(t))===stable(pick(d))?null:Object.assign(pick(t),{dvat:t.dvat})};
+let migBusy=null;
+function renderMig(){
+ const box=$('mig');if(!USER){box.hidden=true;return}
+ let dismissed=false;try{dismissed=sessionStorage.getItem('paintcalc-mig-x')===USER.id}catch(e){}
+ const lq=localQuotes().length,lp=localProfile(),diff=!!lp&&profReady&&stable({biz:lp.biz,logo:lp.logo,P:lp.P,extras:lp.extras})!==stable({biz:S.biz,logo:S.logo,P:S.P,extras:S.extras});
+ box.hidden=dismissed||!(lq||diff);if(box.hidden)return;
+ $('migQ').hidden=!lq;$('migS').hidden=!diff;
+ $('migQ').textContent=`Move ${lq} quote${lq===1?'':'s'} to my account`;
+ $('migP').textContent=(lq?`${lq} quote${lq===1?' was':'s were'} made in this browser without an account. `:'')+(diff?'This browser also has its own logo, prices and options, different from your account. ':'')+'Move them only if they are yours — on a shared computer they may belong to someone else.';
+}
+function moveLocalQuotes(){
+ if(migBusy)return migBusy;
+ migBusy=(async()=>{
+  const uid=USER&&USER.id;if(!uid)return;
+  let moved=0,failed=0;$('migMsg').textContent='Moving…';
+  for(const x of localQuotes()){
+   if(!USER||USER.id!==uid)break;
+   let {error}=await SB.from('quotes').insert(Object.assign({},x,{user_id:uid}));
+   if(error&&error.code==='23505'){
+    // this number is already on the account: same content = moved before; different = keep both under a new number
+    const {data:cur,error:se}=await SB.from('quotes').select('state').eq('no',x.no).maybeSingle();
+    if(se||!cur)error=se||{code:'unknown'};
+    else error=stable(cur.state)===stable(x.state)?null:(await SB.from('quotes').insert(Object.assign({},x,{user_id:uid,no:qno()}))).error;
+   }
+   if(!error){moved++;saveLocalQuotes(localQuotes().filter(q=>q.no!==x.no))}else failed++;
+  }
+  $('migMsg').textContent=failed?`${moved} moved. ${failed} could not be moved (too large or over the limit) and stay in this browser.`:`${moved} moved to your account.`;
+  if(USER&&USER.id===uid){await loadQuotes(false);loadStats()}
+  renderMig();
+ })().finally(()=>{migBusy=null});
+ return migBusy;
+}
+function useLocalProfile(){
+ const lp=localProfile();if(!lp||!USER)return;
+ const t=PC.normalizeState(lp,PC.defaultState());
+ S.biz=t.biz;S.logo=t.logo;S.P=t.P;S.extras=t.extras;S.dvat=t.dvat;
+ for(const k of ['logo','dvat','extras',...Object.keys(S.P).map(x=>'P.'+x),...Object.keys(S.biz).map(x=>'biz.'+x)])touch(k);
+ sync();schedProfile();$('migMsg').textContent='Your account now uses this browser’s logo, prices and options.';renderMig();
 }
 async function loadInvites(){
  const {data,error}=await SB.from('invites').select('email,created_at').order('created_at',{ascending:false});
@@ -681,18 +750,38 @@ $('invForm').addEventListener('submit',async e=>{
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='signIn'||b.hasAttribute('data-signin'))signIn();
- else if(b.id==='signOut'){await flushProfile();await SB.auth.signOut();try{localStorage.removeItem(KEY);localStorage.removeItem(QKEY)}catch(e){}location.replace(location.pathname+'#calculator');location.reload()}
+ else if(b.id==='signOut'){await flushProfile();
+  if(TOUCHED.size&&!confirm('Some changes to your logo, prices or options have not reached your account yet (no connection?). Sign out anyway and lose them?'))return;
+  const {error}=await SB.auth.signOut();if(error)await SB.auth.signOut({scope:'local'});location.replace(location.pathname+'#calculator');location.reload()}
+ else if(b.id==='migQ')moveLocalQuotes();
+ else if(b.id==='migS')useLocalProfile();
+ else if(b.id==='migX'){try{sessionStorage.setItem('paintcalc-mig-x',USER?USER.id:'')}catch(e){}renderMig()}
  else if(b.dataset.uninv){await SB.from('invites').delete().eq('email',b.dataset.uninv);loadInvites()}
 });
 async function cloud(){
  const qs=new URLSearchParams(location.search),err=qs.get('error_description');
  if(err){$('gateMsg').textContent=/not_invited|Database error/i.test(err)?'This Google account is not on the invite list. Ask the owner to invite it, then try again.':'Sign-in failed: '+err;location.hash='admin';history.replaceState(null,'',location.pathname+location.hash)}
- if(!window.supabase||!CFG.supabaseUrl||!CFG.supabaseAnonKey){showAuth();acct(false,'');if(!err)$('gateMsg').textContent='Sign-in is not set up yet: add the Supabase address and key to config.js.';return}
+ QUOTES=localQuotes();renderHistory();
+ if(!window.supabase||!CFG.supabaseUrl||!CFG.supabaseAnonKey){AUTH_READY=true;showAuth();acct(false,'');return}
  SB=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{flowType:'pkce',persistSession:true,detectSessionInUrl:true}});
  SB.auth.onAuthStateChange((ev,session)=>{
-  const u=session&&session.user||null,changed=(u&&u.id)!==(USER&&USER.id);USER=u;showAuth();
-  if(u&&changed){setTimeout(loadAccount,0);let go=null;try{go=sessionStorage.getItem('paintcalc-after-login');sessionStorage.removeItem('paintcalc-after-login')}catch(e){}if(go)location.hash='admin';if(location.search)history.replaceState(null,'',location.pathname+location.hash)}
-  if(!u){QUOTES=[];STATS=null;QMORE=false;profReady=false;renderHistory()}
+  const u=session&&session.user||null,prev=USER&&USER.id,changed=(u&&u.id)!==prev;
+  // Older versions kept the signed-in painter's data in KEY. On the first run with a session it moves to that
+  // account's own copy (nothing is lost) and KEY starts clean. Without a session KEY is the browser's own data.
+  if(!lsGet(SPLIT)){if(u){lsSet(ACCKEY+u.id,lsGet(KEY));lsSet(KEY,null)}lsSet(SPLIT,'1')}
+  AUTH_READY=true;USER=u;
+  // shared computer: no other account's working copy stays behind, also after a sign-out while the page was closed
+  try{for(const k of Object.keys(localStorage))if(k.startsWith(ACCKEY)&&k!==ACCKEY+(u&&u.id))localStorage.removeItem(k)}catch(e){}
+  if(changed){
+   loadSeq++; // a load still running for the previous account must not apply its data any more
+   TOUCHED.clear();clearTimeout(ptimer);ptimer=0;profReady=false;lastProf='';
+   try{sessionStorage.removeItem('paintcalc-mig-x')}catch(e){}
+   STORE_KEY=u?ACCKEY+u.id:KEY;S=loadState(STORE_KEY);sync();
+  }
+  showAuth();
+  if(u&&changed){
+   QUOTES=[];QMORE=false;renderHistory();renderMig();setTimeout(loadAccount,0);let go=null;try{go=sessionStorage.getItem('paintcalc-after-login');sessionStorage.removeItem('paintcalc-after-login')}catch(e){}if(go)location.hash='admin';if(location.search)history.replaceState(null,'',location.pathname+location.hash)}
+  if(!u){renderMig();QUOTES=localQuotes();STATS=null;QMORE=false;renderHistory()}
  });
  showAuth();
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushProfile();else if(USER&&profReady)loadAccount()});
@@ -730,7 +819,7 @@ async function makePdf(fromHistory){
  msg.textContent='Preparing PDF…';
  let saved=null;
  if(!fromHistory){ // save first: the number printed on the PDF must be the one in the history
-  if(USER){saved=await commitQuote();if(saved===null){msg.textContent='Cancelled — no PDF made.';return}}
+  saved=await commitQuote();if(saved===null){msg.textContent='Cancelled — no PDF made.';return}
   else if(!S.qno)S.qno=qno();
  }
  const r=calc(),[img,fonts]=await Promise.all([roomPng(),loadFonts()]),now=new Date(),no=S.qno;
@@ -778,7 +867,7 @@ async function makePdf(fromHistory){
  doc.setFontSize(9);doc.setTextColor(93,98,102);doc.text(T(`${biz}${S.biz.contact.trim()?'  ·  '+S.biz.contact:''}`),M,285);doc.text('Colour in the picture is a preview only.',R,285,{align:'right'});
  const fname=`${no} ${(S.job.client.trim()||'quote').replace(/[^\p{L}\p{N}_\- ]+/gu,'').slice(0,40)}.pdf`;
  doc.save(fname);
- msg.textContent=(fromHistory?'PDF downloaded.':!USER?'PDF downloaded.':saved==='saved'?'PDF downloaded and added to your quote history.':saved==='same'?'PDF downloaded (quote unchanged in history).':'PDF downloaded, but it could not be saved to your history.')+(fonts?'':' (Font file could not load — special letters are simplified.)');
+ msg.textContent=(fromHistory?'PDF downloaded.':saved==='saved'?'PDF downloaded and added to your quote history.':saved==='same'?'PDF downloaded (quote unchanged in history).':'PDF downloaded, but it could not be saved to your history.')+(fonts?'':' (Font file could not load — special letters are simplified.)');
 }
 
 
