@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painting calculator</title>
+<link rel="icon" href="data:,">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
-<meta name="description" content="Painting quote calculator: walls, ceiling, colour and coats to a branded PDF quote in euros. Painters sign in with Google to keep their quote history, logo and prices.">
+<meta name="description" content="Painting quote calculator: walls, ceiling, colour and coats to a branded PDF quote in euros. Prices, logo and quote history are kept in your browser; optional Google sign-in can sync them.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -120,7 +121,7 @@ dialog{max-width:480px;border:2px solid var(--ink);border-radius:12px;background
 <header class="band"><div class="wrap">
 <div><h1>Painting calculator</h1>
 <p>Area, colour and coats — a client quote in a minute.</p></div>
-<div class="hright"><nav aria-label="Views"><a href="#calculator" id="nCalc">Calculator</a><a href="#admin" id="nAdmin">Admin panel</a></nav>
+<div class="hright"><nav aria-label="Views"><a href="#calculator" id="nCalc">Calculator</a><a href="#admin" id="nAdmin">Settings &amp; history</a></nav>
 <div class="who"><span id="whoT"></span><button type="button" class="btn g" id="signIn" hidden>Sign in with Google</button><button type="button" class="btn" id="signOut" hidden>Sign out</button></div></div>
 </div></header>
 
@@ -138,7 +139,7 @@ dialog{max-width:480px;border:2px solid var(--ink);border-radius:12px;background
 <label for="notes" style="margin-top:12px">Notes on the quote <span class="hint">optional</span></label>
 <textarea id="notes" rows="2" placeholder="e.g. Price valid for 30 days. Work can start within a week."></textarea>
 <p class="hint">Business name and contact are remembered in this browser and printed on every PDF.</p>
-<p class="hint" id="localNote">Not signed in: your quote and settings live only in this browser (local storage). Clearing browser data or switching device loses them — sign in via the <a href="#admin">admin panel</a> to keep them on your account.</p>
+<p class="hint" id="localNote"></p>
 </section>
 
 <section class="step">
@@ -205,7 +206,7 @@ dialog{max-width:480px;border:2px solid var(--ink);border-radius:12px;background
 <label class="ck"><input type="checkbox" id="xPaint"> We supply the paint <small>add materials</small></label>
 </div>
 <div class="checks" id="customExtras"></div>
-<p class="hint">Add your own options and change rates in the <a href="#admin">admin panel</a>. Primer is counted in the litres; its cost is inside the priming price.</p>
+<p class="hint">Add your own options and change rates in <a href="#admin">Settings &amp; history</a>. Primer is counted in the litres; its cost is inside the priming price.</p>
 <div class="row" style="margin-top:12px">
 <div><label for="disc">Discount (%)</label><input type="number" id="disc" min="0" max="100" step="any" inputmode="decimal"><p class="hint">0–100. Applied before the minimum job.</p></div>
 <div><label for="vat">VAT (%)</label><input type="number" id="vat" min="0" max="100" step="any" inputmode="decimal"><p class="hint" id="vatHint">0 — no VAT. Empty — use your default.</p></div>
@@ -255,6 +256,12 @@ dialog{max-width:480px;border:2px solid var(--ink);border-radius:12px;background
 <p class="hint">Opening a quote loads it into the calculator with the prices it was made with (frozen), so the total stays the same. Your current prices are not changed.</p>
 </section>
 
+<section class="step" id="backup" hidden>
+<h2>Backup</h2>
+<p class="hint" style="margin:0 0 12px">Everything here — quote history, logo, prices and options — is stored <b>only in this browser</b>. Clearing browser data, a private window or another device means it is not there. Download a backup file now and then; import it to restore or move to another device.</p>
+<div class="acts"><button type="button" class="btn main" id="expQ">Export backup (.json)</button><label class="btn" for="impQ" style="display:inline-flex;align-items:center;margin:0">Import backup</label><input type="file" id="impQ" accept=".json,application/json" class="vh"><span class="hint" id="bkMsg" role="status"></span></div>
+</section>
+
 <div class="grid2">
 <section class="step">
 <h2>Business profile</h2>
@@ -289,7 +296,7 @@ dialog{max-width:480px;border:2px solid var(--ink);border-radius:12px;background
 
 <script src="config.js"></script>
 <script src="calc.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
+<!-- supabase-js (with its SRI hash) is added by cloud() only when authEnabled is true in config.js -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 <script>
 {
@@ -502,18 +509,47 @@ $('logoIn').addEventListener('change',e=>{
  img.src=url;
 });
 
+/* ---------- backup file (LOCAL mode) ---------- */
+function exportBackup(){
+ const d=new Date(),b=PC.buildBackup(localQuotes(),profile(),d.toISOString());
+ const url=URL.createObjectURL(new Blob([JSON.stringify(b,null,1)],{type:'application/json'})),a=document.createElement('a');
+ a.href=url;a.download=`paint-calc-backup-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+ $('bkMsg').textContent=`Backup downloaded: ${b.quotes.length} quotes, profile and prices.`;
+}
+$('expQ').addEventListener('click',exportBackup);
+$('impQ').addEventListener('change',async e=>{
+ const file=e.target.files&&e.target.files[0],m=$('bkMsg');e.target.value='';if(!file)return;
+ if(file.size>20e6){m.textContent='The file is too large.';return}
+ const r=PC.parseBackup(await file.text());
+ if(!r.ok){m.textContent=r.error;return}
+ let merged;
+ if(!localSet(list=>(merged=PC.mergeQuotes(list,r.quotes)).list)){m.textContent='Could not import: the browser storage is full or blocked.';return}
+ renderHistory();
+ let prof='';
+ if(r.profile&&confirm('Also replace your business name, logo, prices and options with the ones from the backup?\n\nOK = replace, Cancel = keep the current ones.')){
+  S.biz=r.profile.biz;S.logo=r.profile.logo;S.P=r.profile.prices;S.extras=r.profile.extras;S.dvat=r.profile.dvat;sync();prof=' Business profile, prices and options restored.';
+ }
+ m.textContent=`Imported ${merged.added} quote(s); ${merged.skipped} already here${r.rejected?`; ${r.rejected} invalid skipped`:''}.`+prof;
+});
+
 async function copy(){
  const r=calc();
  const lines=[`Painting quote`,``,`Walls: ${m2(r.W)}`+(r.C?`, ceiling: ${m2(r.C)}`:''),`Colour: ${S.color==='color'?'custom colour':'white'}, ${S.coats} ${S.coats===1?'coat':'coats'}`,``,
  ...r.L.map(l=>`${l[0]}: ${eur(l[1])}`),``,`Subtotal excl. VAT: ${eur(r.net)}`,...(r.vat?[`VAT ${num(r.vat)}%: ${eur(r.vatAmt)}`]:[]),`Total: ${eur(r.gross)}`,``,`Estimated time: ${$('fDays').textContent}.`];
  try{await navigator.clipboard.writeText(lines.join('\n'));$('msg').textContent='Copied — paste into a text or email.'}
  catch(e){$('msg').textContent='The browser did not allow copying.';return}
- if(USER)commitQuote().then(res=>{if(res===null)$('msg').textContent='Copied. Not saved to history.'});
+ if(canSave())commitQuote().then(res=>{if(res===null)$('msg').textContent='Copied. Not saved to history.'});
 }
 
 /* ---------- accounts (Supabase), quote history and sync ---------- */
 const QKEY='paintcalc-quotes-v1';
 const CFG=window.PAINTCALC_CONFIG||{};
+const LOCAL=CFG.authEnabled!==true; // false in config.js (default): no Supabase, no sign-in, everything stays in this browser
+const SB_SRC='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js',SB_SRI='sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug';
+const canSave=()=>LOCAL||!!USER;
+/* Local history (LOCAL mode): a list in localStorage. Every change re-reads it first, so two open tabs do not overwrite each other. */
+function localQuotes(){try{const a=JSON.parse(localStorage.getItem(QKEY)||'[]');return(Array.isArray(a)?a:[]).map(q=>PC.normalizeQuote(q)).filter(Boolean).sort((a,b)=>b.created<a.created?-1:b.created>a.created?1:0)}catch(e){return[]}}
+function localSet(fn){const next=fn(localQuotes());try{localStorage.setItem(QKEY,JSON.stringify(next))}catch(e){return false}QUOTES=next;STATS=Object.assign({exact:true},PC.quoteStats(next));return true}
 const PAGE=100,EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 let SB=null,USER=null,QUOTES=[],STATS=null,QMORE=false,profReady=false,lastProf='',ptimer=0,wq=Promise.resolve(),loadSeq=0;
 /* Profile sync. TOUCHED remembers which profile fields were edited here and are not yet confirmed saved
@@ -562,7 +598,7 @@ function askOverwrite(no){
 /* Saves the quote in the calculator. Returns 'saved', 'same' (opened and untouched), false (failed) or null (cancelled).
    A quote opened from history is never overwritten silently: changes ask "save as new / overwrite". */
 async function commitQuote(){
- if(!USER){$('msg').textContent='Sign in to keep a quote history.';return false}
+ if(!canSave()){$('msg').textContent='Sign in to keep a quote history.';return false}
  const r=calc();if(!r.A){$('msg').textContent='Enter some wall or ceiling area first.';return false}
  if(S.src&&S.qno===S.src){
   if(stable(snapshotState())===S.srcSnap)return 'same';
@@ -574,7 +610,13 @@ async function commitQuote(){
  }
  if(!S.qno)S.qno=qno();
  const old=QUOTES.find(x=>x.no===S.qno);
- const q={user_id:USER.id,no:S.qno,created:old?old.created:new Date().toISOString(),client:S.job.client.trim().slice(0,200),site:S.job.site.trim().slice(0,300),total:r.gross,net:r.net,area:Math.round(r.A*10)/10,state:snapshotState()};
+ const q={no:S.qno,created:old?old.created:new Date().toISOString(),client:S.job.client.trim().slice(0,200),site:S.job.site.trim().slice(0,300),total:r.gross,net:r.net,area:Math.round(r.A*10)/10,state:snapshotState()};
+ if(LOCAL){
+  const cq=PC.normalizeQuote(q);
+  if(!cq||!localSet(list=>PC.mergeQuotes(list.filter(x=>x.no!==cq.no),[cq]).list)){$('msg').textContent='Could not save: the browser storage is full or blocked. Export a backup and free some space.';return false}
+  renderHistory();return 'saved';
+ }
+ q.user_id=USER.id;
  const {error}=await SB.from('quotes').upsert(q);
  if(error){$('msg').textContent=error.code==='23514'||error.code==='P0001'?'Could not save: the quote is too large or you reached the limit of saved quotes.':'Could not save to history just now.';return false}
  QUOTES=[q,...QUOTES.filter(x=>x.no!==q.no)].sort((a,b)=>new Date(b.created)-new Date(a.created));renderHistory();loadStats();return 'saved';
@@ -589,6 +631,7 @@ function openQuote(no){
  return true;
 }
 async function deleteQuote(no){
+ if(LOCAL){if(localSet(list=>list.filter(x=>x.no!==no)))renderHistory();else $('bkMsg').textContent='Could not delete: browser storage is blocked.';return}
  const {error}=await SB.from('quotes').delete().eq('no',no);
  if(error){acct(true,'Could not delete just now.');return}
  QUOTES=QUOTES.filter(x=>x.no!==no);renderHistory();loadStats();
@@ -602,7 +645,7 @@ async function loadQuotes(more){
 }
 // Exact numbers over ALL quotes come from the database (quote_stats in schema.sql). Without it we fall back to the loaded ones and say so.
 async function loadStats(){
- if(!USER)return;
+ if(LOCAL||!USER)return;
  const ms=new Date();ms.setDate(1);ms.setHours(0,0,0,0);
  const {data,error}=await SB.rpc('quote_stats',{month_start:ms.toISOString()});
  const row=Array.isArray(data)?data[0]:data;
@@ -632,8 +675,19 @@ function acct(on,sub,title){
 }
 function showAuth(){
  const on=!!USER;
+ if(LOCAL){ // no accounts: the panel is open, nothing about sign-in or invites is shown
+  $('gate').hidden=true;$('admBody').hidden=false;$('acct').hidden=false;$('team').hidden=true;$('backup').hidden=false;
+  $('signIn').hidden=true;$('signOut').hidden=true;$('saveQ').hidden=false;$('localNote').hidden=false;$('whoT').textContent='';
+  $('acct').classList.remove('on');$('acctT').textContent='Your data stays in this browser';
+  $('acctS').textContent='History, logo, prices and options are saved here only — nobody else can see them, and they are not backed up anywhere. Export a backup below now and then.';
+  $('localNote').textContent='Your quote and settings live only in this browser (local storage). Clearing browser data or switching device loses them — download a backup in Settings & history.';
+  $('foot').textContent='Starting rates are examples. Your prices, logo and quote history are saved in this browser only.';
+  return;
+ }
+ $('backup').hidden=true;
  $('gate').hidden=on;$('admBody').hidden=!on;$('acct').hidden=!on;
  $('signIn').hidden=on||!SB;$('signOut').hidden=!on;$('saveQ').hidden=!on;$('localNote').hidden=on;
+ $('localNote').innerHTML='Not signed in: your quote and settings live only in this browser (local storage). Clearing browser data or switching device loses them — sign in via <a href="#admin">Settings &amp; history</a> to keep them on your account.';
  $('whoT').textContent=on?(USER.email||''):'';
 }
 async function signIn(){
@@ -684,7 +738,10 @@ document.addEventListener('click',async e=>{
  else if(b.id==='signOut'){await flushProfile();await SB.auth.signOut();try{localStorage.removeItem(KEY);localStorage.removeItem(QKEY)}catch(e){}location.replace(location.pathname+'#calculator');location.reload()}
  else if(b.dataset.uninv){await SB.from('invites').delete().eq('email',b.dataset.uninv);loadInvites()}
 });
+const loadScript=(src,sri)=>new Promise((ok,bad)=>{const s=document.createElement('script');s.src=src;s.integrity=sri;s.crossOrigin='anonymous';s.onload=ok;s.onerror=()=>bad(new Error('load failed'));document.head.append(s)});
 async function cloud(){
+ if(LOCAL){QUOTES=localQuotes();STATS=Object.assign({exact:true},PC.quoteStats(QUOTES));showAuth();renderHistory();return} // supabase-js is never loaded or called in this mode
+ if(!window.supabase)try{await loadScript(SB_SRC,SB_SRI)}catch(e){}
  const qs=new URLSearchParams(location.search),err=qs.get('error_description');
  if(err){$('gateMsg').textContent=/not_invited|Database error/i.test(err)?'This Google account is not on the invite list. Ask the owner to invite it, then try again.':'Sign-in failed: '+err;location.hash='admin';history.replaceState(null,'',location.pathname+location.hash)}
  if(!window.supabase||!CFG.supabaseUrl||!CFG.supabaseAnonKey){showAuth();acct(false,'');if(!err)$('gateMsg').textContent='Sign-in is not set up yet: add the Supabase address and key to config.js.';return}
@@ -730,7 +787,7 @@ async function makePdf(fromHistory){
  msg.textContent='Preparing PDF…';
  let saved=null;
  if(!fromHistory){ // save first: the number printed on the PDF must be the one in the history
-  if(USER){saved=await commitQuote();if(saved===null){msg.textContent='Cancelled — no PDF made.';return}}
+  if(canSave()){saved=await commitQuote();if(saved===null){msg.textContent='Cancelled — no PDF made.';return}}
   else if(!S.qno)S.qno=qno();
  }
  const r=calc(),[img,fonts]=await Promise.all([roomPng(),loadFonts()]),now=new Date(),no=S.qno;
@@ -778,7 +835,7 @@ async function makePdf(fromHistory){
  doc.setFontSize(9);doc.setTextColor(93,98,102);doc.text(T(`${biz}${S.biz.contact.trim()?'  ·  '+S.biz.contact:''}`),M,285);doc.text('Colour in the picture is a preview only.',R,285,{align:'right'});
  const fname=`${no} ${(S.job.client.trim()||'quote').replace(/[^\p{L}\p{N}_\- ]+/gu,'').slice(0,40)}.pdf`;
  doc.save(fname);
- msg.textContent=(fromHistory?'PDF downloaded.':!USER?'PDF downloaded.':saved==='saved'?'PDF downloaded and added to your quote history.':saved==='same'?'PDF downloaded (quote unchanged in history).':'PDF downloaded, but it could not be saved to your history.')+(fonts?'':' (Font file could not load — special letters are simplified.)');
+ msg.textContent=(fromHistory?'PDF downloaded.':!canSave()?'PDF downloaded.':saved==='saved'?'PDF downloaded and added to your quote history.':saved==='same'?'PDF downloaded (quote unchanged in history).':'PDF downloaded, but it could not be saved to your history.')+(fonts?'':' (Font file could not load — special letters are simplified.)');
 }
 
 
