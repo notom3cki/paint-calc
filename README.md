@@ -70,7 +70,7 @@ The sums live in `calc.js` (no dependencies, covered by tests).
 npm test
 ```
 
-Uses the built-in Node test runner (Node 20+), nothing to install. GitHub Actions runs it on every pull request.
+Uses the built-in Node test runner (Node 20+), nothing to install. CI (`.github/workflows/test.yml`) runs `npm test` on every pull request and on every push to `main`.
 
 ## Security notes
 
