@@ -171,5 +171,54 @@ function applySaved(S,saved,no){
  return{state:fresh,approximate:!hasPrices};
 }
 
-return{CALC_VERSION,PRICES,DEFAULT_P,UNITS,DEFAULT_VAT,DEFAULT_EXTRAS,n,nn,pct,cents,defaultState,normalizeState,effective,vatRate,wallsArea,extraAmount,calc,snapshotState,applySaved};
+/* ---------- local history: backup file (export / import) ---------- */
+const BACKUP_APP='paint-calc',BACKUP_VERSION=1,MAX_QUOTES=5000,MAX_STATE_CHARS=100000,MAX_BACKUP_CHARS=20000000;
+const NO_RE=/^[A-Za-z0-9_-]{1,40}$/;
+const num=(v,max)=>{v=parseFloat(v);return isFinite(v)?Math.min(max,Math.max(0,v)):0};
+
+// One saved quote, rebuilt field by field from untrusted input. Returns null when it cannot be a quote.
+function normalizeQuote(q,nowIso){
+ if(!isObj(q)||typeof q.no!=='string'||!NO_RE.test(q.no)||!isObj(q.state))return null;
+ let size;try{size=JSON.stringify(q.state).length}catch(e){return null}
+ if(size>MAX_STATE_CHARS)return null;
+ const t=Date.parse(q.created);
+ return{no:q.no,created:isFinite(t)?new Date(t).toISOString():(nowIso||new Date().toISOString()),client:str(q.client,2000).trim().slice(0,200),site:str(q.site,2000).trim().slice(0,300),
+  total:num(q.total,1e7),net:num(q.net,1e7),area:num(q.area,1e5),state:JSON.parse(JSON.stringify(q.state))};
+}
+// The business profile part of a backup (or of an account): never throws, always complete.
+function normalizeProfile(p){
+ const s=normalizeState({biz:isObj(p)?p.biz:undefined,logo:isObj(p)?p.logo:undefined,P:isObj(p)?(p.prices||p.P):undefined,extras:isObj(p)?p.extras:undefined,dvat:isObj(p)&&p.dvat!==undefined?p.dvat:undefined},defaultState());
+ return{biz:s.biz,logo:s.logo,prices:s.P,extras:s.extras,dvat:s.dvat};
+}
+function buildBackup(quotes,profile,nowIso){
+ return{app:BACKUP_APP,version:BACKUP_VERSION,exported:nowIso||new Date().toISOString(),profile:normalizeProfile(profile),quotes:(quotes||[]).map(q=>normalizeQuote(q,nowIso)).filter(Boolean)};
+}
+// Reads backup text. {ok:false,error} for anything that is not a paint-calc backup; otherwise clean quotes + profile.
+function parseBackup(text){
+ if(typeof text!=='string'||!text.trim())return{ok:false,error:'The file is empty.'};
+ if(text.length>MAX_BACKUP_CHARS)return{ok:false,error:'The file is too large.'};
+ let d;try{d=JSON.parse(text)}catch(e){return{ok:false,error:'This is not a valid backup file (not JSON).'}}
+ if(!isObj(d)||d.app!==BACKUP_APP)return{ok:false,error:'This file is not a Painting calculator backup.'};
+ if(!(d.version>=1&&d.version<=BACKUP_VERSION))return{ok:false,error:'This backup was made by a newer version of the app.'};
+ if(!Array.isArray(d.quotes))return{ok:false,error:'The backup has no quote list.'};
+ const now=new Date().toISOString(),quotes=[];let rejected=0;
+ for(const q of d.quotes.slice(0,MAX_QUOTES)){const c=normalizeQuote(q,now);if(c)quotes.push(c);else rejected++}
+ rejected+=Math.max(0,d.quotes.length-MAX_QUOTES);
+ return{ok:true,quotes,rejected,profile:isObj(d.profile)?normalizeProfile(d.profile):null};
+}
+// Adds imported quotes to the existing ones. A quote number that already exists is kept as it is (never overwritten by a file).
+function mergeQuotes(existing,incoming){
+ const have=new Set(existing.map(q=>q.no)),list=existing.slice();let added=0,skipped=0;
+ for(const q of incoming){if(have.has(q.no)){skipped++;continue}if(list.length>=MAX_QUOTES){skipped++;continue}have.add(q.no);list.push(q);added++}
+ list.sort((a,b)=>b.created<a.created?-1:b.created>a.created?1:b.no<a.no?-1:1);
+ return{list,added,skipped};
+}
+// Totals for the history header, over every quote in the list. month = 'YYYY-MM' of the local month, or a Date.
+function quoteStats(list,now){
+ const d=now||new Date();let total=0,month=0;
+ for(const q of list){const v=n(q.total);total+=v;const c=new Date(q.created);if(c.getFullYear()===d.getFullYear()&&c.getMonth()===d.getMonth())month+=v}
+ return{count:list.length,total:Math.round(total*100)/100,month:Math.round(month*100)/100};
+}
+
+return{BACKUP_VERSION,MAX_QUOTES,normalizeQuote,normalizeProfile,buildBackup,parseBackup,mergeQuotes,quoteStats,CALC_VERSION,PRICES,DEFAULT_P,UNITS,DEFAULT_VAT,DEFAULT_EXTRAS,n,nn,pct,cents,defaultState,normalizeState,effective,vatRate,wallsArea,extraAmount,calc,snapshotState,applySaved};
 });
