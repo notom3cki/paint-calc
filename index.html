@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painting calculator</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="description" content="Painting quote calculator: walls, ceiling, colour and coats to a branded PDF quote in euros. Painters sign in with Google to keep their quote history, logo and prices.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -104,6 +105,7 @@ td .btn{min-height:40px;padding:6px 12px;font-size:14px}
 .lprev{width:180px;height:90px;border:1.5px dashed var(--line);border-radius:8px;display:grid;place-items:center;background:#fff;color:#888;font-size:14px;overflow:hidden}
 .lprev img{max-width:100%;max-height:100%;object-fit:contain}
 .lact{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1}
+dialog{max-width:480px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0008}
 .vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .xlist{display:grid;gap:8px;margin-bottom:12px}
 .xrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1.1fr) auto;gap:8px;align-items:end;background:var(--panel);padding:10px;border-radius:8px}
@@ -124,6 +126,7 @@ td .btn{min-height:40px;padding:6px 12px;font-size:14px}
 
 <main class="band" id="vCalc"><div class="wrap grid">
 <div>
+<div class="acct" id="frozenBar" hidden role="status"><span id="frozenTxt"></span><button type="button" class="btn" id="unfreeze">Use current prices</button></div>
 <section class="step" id="details">
 <h2>Quote details</h2>
 <div class="row two">
@@ -135,6 +138,7 @@ td .btn{min-height:40px;padding:6px 12px;font-size:14px}
 <label for="notes" style="margin-top:12px">Notes on the quote <span class="hint">optional</span></label>
 <textarea id="notes" rows="2" placeholder="e.g. Price valid for 30 days. Work can start within a week."></textarea>
 <p class="hint">Business name and contact are remembered in this browser and printed on every PDF.</p>
+<p class="hint" id="localNote">Not signed in: your quote and settings live only in this browser (local storage). Clearing browser data or switching device loses them — sign in via the <a href="#admin">admin panel</a> to keep them on your account.</p>
 </section>
 
 <section class="step">
@@ -160,7 +164,7 @@ td .btn{min-height:40px;padding:6px 12px;font-size:14px}
 <div><label for="rH">Height (m)</label><input type="number" id="rH" min="0" step="0.05" inputmode="decimal"></div>
 <div><label for="rO">Windows and doors (m²)</label><input type="number" id="rO" min="0" step="0.1" inputmode="decimal"></div>
 </div>
-<p class="hint" id="roomHint"></p>
+<p class="hint" id="roomHint"></p><button type="button" class="btn" id="useFloor" hidden>Use floor area as ceiling</button>
 </div>
 </section>
 
@@ -193,7 +197,7 @@ td .btn{min-height:40px;padding:6px 12px;font-size:14px}
 <section class="step">
 <h2>Extras</h2>
 <div class="checks">
-<label class="ck"><input type="checkbox" id="xPrimer"> Priming <small id="lPrimer"></small></label>
+<label class="ck"><input type="checkbox" id="xPrimer"> Priming (incl. primer) <small id="lPrimer"></small></label>
 <label class="ck"><input type="checkbox" id="xRepair"> Minor repairs and filling <small id="lRepair"></small></label>
 <label class="ck"><input type="checkbox" id="xProtect"> Masking with sheeting and tape <small id="lProtect"></small></label>
 <label class="ck"><input type="checkbox" id="xHigh"> High room, over 3 m <small id="lHigh"></small></label>
@@ -201,10 +205,10 @@ td .btn{min-height:40px;padding:6px 12px;font-size:14px}
 <label class="ck"><input type="checkbox" id="xPaint"> We supply the paint <small>add materials</small></label>
 </div>
 <div class="checks" id="customExtras"></div>
-<p class="hint">Add your own options and change rates in the <a href="#admin">admin panel</a>.</p>
+<p class="hint">Add your own options and change rates in the <a href="#admin">admin panel</a>. Primer is counted in the litres; its cost is inside the priming price.</p>
 <div class="row" style="margin-top:12px">
-<div><label for="disc">Discount (%)</label><input type="number" id="disc" min="0" max="50" step="1" inputmode="numeric"></div>
-<div><label for="vat">VAT (%)</label><input type="number" id="vat" min="0" max="30" step="1" inputmode="decimal"><p class="hint">0 — no VAT.</p></div>
+<div><label for="disc">Discount (%)</label><input type="number" id="disc" min="0" max="100" step="any" inputmode="decimal"><p class="hint">0–100. Applied before the minimum job.</p></div>
+<div><label for="vat">VAT (%)</label><input type="number" id="vat" min="0" max="100" step="any" inputmode="decimal"><p class="hint" id="vatHint">0 — no VAT. Empty — use your default.</p></div>
 </div>
 </section>
 </div>
@@ -237,7 +241,8 @@ td .btn{min-height:40px;padding:6px 12px;font-size:14px}
 <section class="step" id="team" hidden>
 <h2>Painters with access</h2>
 <p class="hint" style="margin:0 0 12px">Only these Google accounts can sign in. Removing someone stops their access straight away; their quotes stay stored.</p>
-<form class="invite" id="invForm"><input type="email" id="invEmail" placeholder="painter@gmail.com" aria-label="Painter's Google email" required><button type="submit" class="btn main">Invite</button></form>
+<form class="invite" id="invForm"><input type="email" id="invEmail" placeholder="painter@gmail.com" aria-label="Painter's Google email" required maxlength="254"><button type="submit" class="btn main">Invite</button></form>
+<p class="hint" id="invMsg" role="status"></p>
 <ul class="invites" id="invList"></ul>
 </section>
 
@@ -245,8 +250,9 @@ td .btn{min-height:40px;padding:6px 12px;font-size:14px}
 <div class="hrow"><h2>Quote history</h2><input type="search" id="qSearch" placeholder="Search client, address or number" aria-label="Search quotes"></div>
 <div class="stats"><div><strong id="sCount">0</strong>quotes saved</div><div><strong id="sMonth">€0</strong>quoted this month</div><div><strong id="sAvg">€0</strong>average quote</div></div>
 <div class="scroll"><table class="stack" id="hist"><thead><tr><th>Quote</th><th>Date</th><th>Client</th><th>Address</th><th class="r">Total</th><th></th></tr></thead><tbody id="histBody"></tbody></table></div>
+<div class="acts"><button type="button" class="btn" id="moreQ" hidden>Load more quotes</button><span class="hint" id="histNote" role="status"></span></div>
 <p class="hint" id="histEmpty">No quotes yet. Download a PDF or press “Save to history” in the calculator and it appears here.</p>
-<p class="hint">Opening a quote loads it into the calculator with your current prices.</p>
+<p class="hint">Opening a quote loads it into the calculator with the prices it was made with (frozen), so the total stays the same. Your current prices are not changed.</p>
 </section>
 
 <div class="grid2">
@@ -261,7 +267,7 @@ td .btn{min-height:40px;padding:6px 12px;font-size:14px}
 <div class="lact"><label class="btn" for="logoIn" style="display:inline-flex;align-items:center;margin:0">Upload logo</label><input type="file" id="logoIn" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="vh"><button type="button" class="btn" id="logoDel">Remove</button>
 <p class="hint">PNG or JPG. Printed at the top of every PDF quote.</p></div></div>
 <label for="aVat" style="margin-top:16px">Default VAT (%)</label>
-<input type="number" id="aVat" min="0" max="30" step="1" inputmode="decimal">
+<input type="number" id="aVat" min="0" max="100" step="any" inputmode="decimal"><p class="hint">0–100. Empty uses 20%.</p>
 </section>
 
 <section class="step">
@@ -272,81 +278,37 @@ td .btn{min-height:40px;padding:6px 12px;font-size:14px}
 
 <section class="step">
 <h2>Extra options</h2>
-<p class="hint" style="margin:0 0 12px">These appear as tick boxes in the calculator. Per-item options ask for a quantity.</p>
+<p class="hint" style="margin:0 0 12px" id="xpHint">These appear as tick boxes in the calculator. Per-item options ask for a quantity. A negative price is a correction or discount.</p>
 <div class="xlist" id="xList"></div>
 <button type="button" class="btn" id="addX">+ Add option</button>
 </section>
 </div>
 </div></main>
+<dialog id="ovr" aria-labelledby="ovrT"><form method="dialog"><h2 id="ovrT">Save changes</h2><p id="ovrP"></p><div class="acts"><button class="btn main" value="new">Save as new quote</button><button class="btn" value="over">Overwrite the old one</button><button class="btn" value="cancel">Cancel</button></div></form></dialog>
 <footer class="band"><div class="wrap" id="foot">Starting rates are examples. Painters sign in to use their own prices, logo and quote history.</div></footer>
 
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="calc.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 <script>
 {
 const KEY='paintcalc-eur-v1';
-const PRICES=[
- ['wall','Walls — labour per coat','€/m²',4],
- ['ceil','Ceiling — labour per coat','€/m²',5],
- ['colorAdd','Colour surcharge per coat','€/m²',0.8],
- ['primer','Priming incl. material','€/m²',1.5],
- ['repair','Minor repairs','€/m²',3],
- ['protect','Masking (flat fee)','€',40],
- ['move','Furniture (flat fee)','€',30],
- ['highPct','High room surcharge','% of labour',20],
- ['whiteL','White paint','€/l',5],
- ['colorL','Coloured paint','€/l',9],
- ['yield','Paint coverage, 1 coat','m²/l',10],
- ['can','Tin size','l',10],
- ['rate','Painter output','m²/day',60],
- ['minOrder','Minimum job, excl. VAT','€',150]
-];
+const PC=window.PaintCalc,{PRICES,UNITS,n,nn}=PC; // sums live in calc.js (tested with node --test)
 const SW=['#7fa7b5','#c9b79c','#9bb08f','#d98b6c','#e9d48a','#8a8fb8','#5d6b70'];
-const DEF={mode:'walls',wallsArea:48,walls:[{n:'Window wall',w:4.2,h:2.6,o:2.2},{n:'Opposite wall',w:4.2,h:2.6,o:0},{n:'Side wall',w:3.8,h:2.6,o:1.8},{n:'Side wall 2',w:3.8,h:2.6,o:0}],room:{l:4.2,w:3.8,h:2.6,o:4},ceil:16,ceilWhite:true,color:'color',hex:'#7fa7b5',coats:2,x:{primer:true,repair:false,protect:true,high:false,move:false,paint:true},disc:0,vat:20,dvat:20,qno:'',logo:'',ex:{},extras:[{id:'wallpaper',name:'Wallpaper removal',price:3,unit:'wall'},{id:'woodwork',name:'Doors and frames, both sides',price:45,unit:'item'}],biz:{name:'',contact:''},job:{client:'',site:'',notes:''},P:Object.fromEntries(PRICES.map(p=>[p[0],p[3]]))};
+const DEF=PC.defaultState();
 let S;
-try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-S=Object.assign(structuredClone(DEF),S||{});S.P=Object.assign({},DEF.P,S.P);S.x=Object.assign({},DEF.x,S.x);S.biz=Object.assign({},DEF.biz,S.biz);S.job=Object.assign({},DEF.job,S.job);
-S.ex=S.ex||{};S.vat=S.vat??S.dvat;
+try{S=PC.normalizeState(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=PC.defaultState()}
 const FIELDS={bizName:['biz','name'],bizContact:['biz','contact'],aBizName:['biz','name'],aBizContact:['biz','contact'],client:['job','client'],site:['job','site'],notes:['job','notes']};
 const $=id=>document.getElementById(id);
-const n=v=>{v=parseFloat(String(v).replace(',','.'));return isFinite(v)&&v>0?v:0};
-const eur=v=>new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(v);
+const eur=v=>new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2}).format(v); // same precision as the PDF
 const num=v=>new Intl.NumberFormat('en-IE',{maximumFractionDigits:2}).format(v);
 const m2=v=>new Intl.NumberFormat('en-IE',{maximumFractionDigits:1}).format(v)+' m²';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-
-function wallsArea(){
- if(S.mode==='total')return n(S.wallsArea);
- if(S.mode==='room'){const r=S.room;return Math.max(0,2*(n(r.l)+n(r.w))*n(r.h)-n(r.o))}
- return S.walls.reduce((a,w)=>a+Math.max(0,n(w.w)*n(w.h)-n(w.o)),0);
-}
-function calc(){
- const P=S.P,c=S.coats,W=wallsArea(),C=n(S.ceil),A=W+C,col=S.color==='color';
- const colA=col?(W+(S.ceilWhite?0:C)):0;
- const L=[];
- L.push(['Painting walls',W*c*P.wall]);
- if(C)L.push(['Painting ceiling',C*c*P.ceil]);
- const labor=W*c*P.wall+C*c*P.ceil;
- if(colA)L.push(['Colour surcharge',colA*c*P.colorAdd,1]);
- if(S.x.high)L.push(['High room',labor*P.highPct/100,1]);
- if(S.x.primer)L.push(['Priming',A*P.primer,1]);
- if(S.x.repair)L.push(['Minor repairs',A*P.repair,1]);
- if(S.x.protect&&A)L.push(['Masking',P.protect,1]);
- if(S.x.move&&A)L.push(['Furniture',P.move,1]);
- for(const x of S.extras)if(S.ex[x.id]&&S.ex[x.id].on&&A){const q=Math.max(1,n(S.ex[x.id].qty));L.push([(x.name||'Extra option')+(x.unit==='item'?' × '+q:''),extraAmount(x,{W,A}),1])}
- const yl=Math.max(P.yield,0.1),can=Math.max(P.can,0.1);
- const lc=colA*c/yl*1.1,lw=(A-colA)*c/yl*1.1;
- const cansC=Math.ceil(lc/can-1e-9),cansW=Math.ceil(lw/can-1e-9);
- if(S.x.paint&&A)L.push(['Paint',(cansW*P.whiteL+cansC*P.colorL)*can,1]);
- let sub=L.reduce((a,l)=>a+l[1],0);
- if(A&&sub<P.minOrder){L.push(['Top-up to minimum job',P.minOrder-sub,1]);sub=P.minOrder}
- const d=sub*Math.min(n(S.disc),100)/100;
- if(d)L.push(['Discount '+n(S.disc)+'%',-d,2]);
- const vat=n(S.vat),net=sub-d,gross=net*(1+vat/100);
- return{W,C,A,L,net,gross,vat,litres:lc+lw,cansC,cansW,days:A*c/Math.max(P.rate,1)};
-}
+const wallsArea=()=>PC.wallsArea(S),calc=()=>PC.calc(S);
+const floorArea=()=>+(n(S.room.l)*n(S.room.w)).toFixed(2);
+const rate=(v,suf)=>(v<0?'−':'')+'€'+num(Math.abs(v))+(suf||'');
 
 const hexRgb=h=>{h=String(h).replace('#','');if(h.length===3)h=h.replace(/./g,'$&$&');const v=parseInt(h,16)||0;return[v>>16&255,v>>8&255,v&255]};
 const mix=(h,t)=>'#'+hexRgb(h).map(v=>Math.round(t<0?v*(1+t):v+(255-v)*t)).map(v=>v.toString(16).padStart(2,'0')).join('');
@@ -418,19 +380,22 @@ function renderWalls(){
 }
 
 const pad=v=>String(v).padStart(2,'0');
-const UNITS={wall:'€/m² of walls',area:'€/m² painted',item:'€ each',flat:'€ flat'};
-function extraAmount(x,r){const q=S.ex[x.id]||{};const p=n(x.price);return x.unit==='wall'?r.W*p:x.unit==='area'?r.A*p:x.unit==='item'?Math.max(1,n(q.qty))*p:p}
 
 function update(){
- const r=calc(),P=S.P;
+ const r=calc(),ef=PC.effective(S),P=ef.P;
  S.walls.forEach((w,i)=>{const o=$('wa'+i);if(o)o.textContent=m2(Math.max(0,n(w.w)*n(w.h)-n(w.o)))});
- const rm=S.room;$('roomHint').textContent=`4 walls: ${m2(r.W)}, floor and ceiling: ${m2(n(rm.l)*n(rm.w))}`;
+ const fl=floorArea();$('roomHint').textContent=`4 walls: ${m2(r.W)}, floor and ceiling: ${m2(fl)}`;
+ $('useFloor').hidden=!(S.mode==='room'&&fl>0&&Math.abs(n(S.ceil)-fl)>.005);
  $('tot').textContent=eur(r.gross);
- $('net').textContent=r.vat?`${eur(r.net)} + VAT ${r.vat}%`:`${eur(r.net)}, no VAT`;
+ $('net').textContent=r.vat?`${eur(r.net)} + VAT ${num(r.vat)}% (${eur(r.vatAmt)})`:`${eur(r.net)}, no VAT`;
+ $('vat').placeholder=String(PC.pct(S.dvat)??PC.DEFAULT_VAT);
+ $('frozenBar').hidden=!S.frozen;
+ if(S.frozen)$('frozenTxt').textContent=`Prices frozen from quote ${S.frozen.no||''}: it keeps the prices and options it was made with, so the total stays the same. Your current prices are not changed.`;
  $('fArea').textContent=m2(r.A);
- $('fPaint').textContent=new Intl.NumberFormat('en-IE',{maximumFractionDigits:1}).format(r.litres)+' l paint';
+ $('fPaint').textContent=new Intl.NumberFormat('en-IE',{maximumFractionDigits:1}).format(r.litresPaint)+' l paint';
  const cans=[r.cansW?`${r.cansW}× white`:'',r.cansC?`${r.cansC}× colour`:''].filter(Boolean).join(', ');
- $('fCans').textContent=cans?`${cans}, ${num(P.can)} l tins`:'—';
+ const prim=r.litresPrimer?`${new Intl.NumberFormat('en-IE',{maximumFractionDigits:1}).format(r.litresPrimer)} l primer`:'';
+ $('fCans').textContent=[cans?`${cans}, ${num(P.can)} l tins`:'',prim].filter(Boolean).join(' + ')||'—';
  const d=Math.max(.5,Math.ceil(r.days*2)/2);
  $('fDays').textContent=r.A?(d+(d===1?' day':' days')):'0 days';
  const max=Math.max(...r.L.map(l=>Math.abs(l[1])),1);
@@ -438,17 +403,17 @@ function update(){
  $('colorAddLbl').textContent=`+€${num(P.colorAdd)}/m²`;
  $('lPrimer').textContent=`€${num(P.primer)}/m²`;$('lRepair').textContent=`€${num(P.repair)}/m²`;
  $('lProtect').textContent=eur(P.protect);$('lMove').textContent=eur(P.move);$('lHigh').textContent='+'+num(P.highPct)+'%';
- for(const x of S.extras){const l=$('xl_'+x.id);if(l)l.textContent=`€${num(n(x.price))}${x.unit==='wall'?'/m² walls':x.unit==='area'?'/m²':x.unit==='item'?' each':''}`}
+ for(const x of ef.extras){const l=$('xl_'+x.id);if(l)l.textContent=rate(nn(x.price),x.unit==='wall'?'/m² walls':x.unit==='area'?'/m²':x.unit==='item'?' each':'')}
  drawRoom(r);save();schedProfile();
 }
 
 function renderExtras(){
- $('customExtras').innerHTML=S.extras.map(x=>{const q=S.ex[x.id]||{};return`<label class="ck"><input type="checkbox" id="e_${x.id}" data-e="${x.id}"${q.on?' checked':''}> ${esc(x.name||'Unnamed option')}${x.unit==='item'?`<input type="number" class="qty" id="q_${x.id}" data-q="${x.id}" min="1" step="1" inputmode="numeric" value="${esc(q.qty||1)}" aria-label="Quantity of ${esc(x.name)}">`:''}<small id="xl_${x.id}"></small></label>`}).join('');
+ $('customExtras').innerHTML=PC.effective(S).extras.map(x=>{const q=S.ex[x.id]||{};return`<label class="ck"><input type="checkbox" id="e_${x.id}" data-e="${x.id}"${q.on?' checked':''}> ${esc(x.name||'Unnamed option')}${x.unit==='item'?`<input type="number" class="qty" id="q_${x.id}" data-q="${x.id}" min="1" step="1" inputmode="numeric" value="${esc(q.qty||1)}" aria-label="Quantity of ${esc(x.name)}">`:''}<small id="xl_${x.id}"></small></label>`}).join('');
 }
 function renderXList(){
  $('xList').innerHTML=S.extras.map(x=>`<div class="xrow" data-x="${x.id}">
 <div class="nm"><label for="xn_${x.id}">Option name</label><input type="text" id="xn_${x.id}" data-xf="name" value="${esc(x.name)}"></div>
-<div><label for="xp_${x.id}">Price</label><input type="number" id="xp_${x.id}" data-xf="price" min="0" step="any" inputmode="decimal" value="${esc(x.price)}"></div>
+<div><label for="xp_${x.id}">Price</label><input type="number" id="xp_${x.id}" data-xf="price" step="any" inputmode="decimal" value="${esc(x.price)}" aria-describedby="xpHint"></div>
 <div><label for="xu_${x.id}">Charged</label><select id="xu_${x.id}" data-xf="unit">${Object.entries(UNITS).map(([k,v])=>`<option value="${k}"${x.unit===k?' selected':''}>${v}</option>`).join('')}</select></div>
 <button type="button" class="btn x" data-delx="${x.id}" aria-label="Remove ${esc(x.name)}">×</button></div>`).join('');
 }
@@ -469,56 +434,60 @@ function sync(){
  $('wallsArea').value=S.wallsArea;$('ceil').value=S.ceil;$('ceilWhite').checked=S.ceilWhite;
  $('rL').value=S.room.l;$('rW').value=S.room.w;$('rH').value=S.room.h;$('rO').value=S.room.o;
  for(const k in S.x)$('x'+k[0].toUpperCase()+k.slice(1)).checked=S.x[k];
- $('disc').value=S.disc;$('vat').value=S.vat;$('aVat').value=S.dvat;
+ $('disc').value=S.disc;$('vat').value=S.vat;$('aVat').value=S.dvat==null?'':S.dvat;
  for(const id in FIELDS)$(id).value=S[FIELDS[id][0]][FIELDS[id][1]];
  $('priceRow').innerHTML=PRICES.map(p=>`<div><label for="p_${p[0]}">${p[1]} <span class="hint">${p[2]}</span></label><input type="number" id="p_${p[0]}" data-p="${p[0]}" min="0" step="any" inputmode="decimal" value="${esc(S.P[p[0]])}"></div>`).join('');
  renderWalls();renderExtras();renderXList();renderLogo();update();
  if(a&&$(a)&&document.activeElement!==$(a))$(a).focus();
 }
 
-function snapshotState(){const k=['mode','wallsArea','walls','room','ceil','ceilWhite','color','hex','coats','x','ex','disc','vat','job'];return JSON.parse(JSON.stringify(Object.fromEntries(k.map(x=>[x,S[x]]))))}
-function newQuote(){const P=S.P,dv=S.dvat,biz=S.biz,logo=S.logo,ex=S.extras;S=structuredClone(DEF);Object.assign(S,{P,dvat:dv,vat:dv,biz,logo,extras:ex});S.walls=[{n:'Wall 1',w:'',h:2.6,o:0}];S.wallsArea=0;S.ceil=0;S.qno='';sync()}
+const snapshotState=()=>PC.snapshotState(S);
+function newQuote(){const keep={P:S.P,dvat:S.dvat,biz:S.biz,logo:S.logo,extras:S.extras};S=PC.defaultState();Object.assign(S,keep);S.walls=[{n:'Wall 1',w:'',h:2.6,o:0}];S.wallsArea=0;S.ceil=0;S.ceilAuto=false;sync();$('msg').textContent=''}
 
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.mode){S.mode=b.dataset.mode;if(S.mode==='room'&&n(S.room.l)&&n(S.room.w))S.ceil=+(n(S.room.l)*n(S.room.w)).toFixed(2);sync()}
+ if(b.dataset.mode){S.mode=b.dataset.mode;if(S.mode==='room'&&!n(S.ceil)&&floorArea()){S.ceil=floorArea();S.ceilAuto=true} /* never overwrite a ceiling that was typed in */sync()}
  else if(b.dataset.color){S.color=b.dataset.color;sync()}
  else if(b.dataset.coats){S.coats=+b.dataset.coats;sync()}
  else if(b.dataset.hex){S.hex=b.dataset.hex;sync()}
  else if(b.dataset.del){S.walls.splice(+b.dataset.del,1);renderWalls();update()}
- else if(b.dataset.delx){S.extras=S.extras.filter(x=>x.id!==b.dataset.delx);delete S.ex[b.dataset.delx];renderXList();renderExtras();update()}
+ else if(b.dataset.delx){S.extras=S.extras.filter(x=>x.id!==b.dataset.delx);if(!S.frozen)delete S.ex[b.dataset.delx];touch('extras');renderXList();renderExtras();update()}
  else if(b.dataset.open){openQuote(b.dataset.open)}
  else if(b.dataset.qpdf){if(openQuote(b.dataset.qpdf))makePdf(true)}
  else if(b.dataset.qdel){if(b.dataset.armed){deleteQuote(b.dataset.qdel)}else{b.dataset.armed=1;b.textContent='Confirm delete';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Delete'}},4000)}}
  else if(b.id==='addWall'){const l=S.walls[S.walls.length-1];S.walls.push({n:'Wall '+(S.walls.length+1),w:l?l.w:4,h:l?l.h:2.6,o:0});renderWalls();update();$('ww'+(S.walls.length-1)).focus()}
- else if(b.id==='addX'){const id='x'+Date.now().toString(36);S.extras.push({id,name:'',price:0,unit:'flat'});renderXList();renderExtras();update();$('xn_'+id).focus()}
- else if(b.id==='logoDel'){S.logo='';renderLogo();update()}
+ else if(b.id==='addX'){const id='x'+Date.now().toString(36);S.extras.push({id,name:'',price:0,unit:'flat'});touch('extras');renderXList();renderExtras();update();$('xn_'+id).focus()}
+ else if(b.id==='logoDel'){S.logo='';touch('logo');renderLogo();update()}
+ else if(b.id==='useFloor'){S.ceil=floorArea();S.ceilAuto=true;$('ceil').value=S.ceil;update()}
+ else if(b.id==='unfreeze'){S.frozen=null;S.src='';S.srcSnap='';sync();$('msg').textContent='Now using your current prices.'}
+ else if(b.id==='moreQ')loadQuotes(true);
  else if(b.id==='pdf')makePdf();
- else if(b.id==='saveQ')saveQuote().then(ok=>{if(ok)$('msg').textContent='Saved to quote history.'});
+ else if(b.id==='saveQ')commitQuote().then(res=>{if(res==='saved')$('msg').textContent='Saved to quote history.';else if(res==='same')$('msg').textContent='No changes since you opened it — history is up to date.';else if(res===null)$('msg').textContent='Not saved.'});
  else if(b.id==='reset')newQuote();
  else if(b.id==='copy')copy();
 });
 document.addEventListener('input',e=>{
  const t=e.target,id=t.id;
  if(t.dataset.k){const w=S.walls[+t.closest('.wall').dataset.i];w[t.dataset.k]=t.value;update();return}
- if(t.dataset.p){S.P[t.dataset.p]=n(t.value);update();return}
- if(t.dataset.xf){const x=S.extras.find(x=>x.id===t.closest('.xrow').dataset.x);if(!x)return;x[t.dataset.xf]=t.dataset.xf==='price'?n(t.value):t.value;renderExtras();update();return}
+ if(t.dataset.p){S.P[t.dataset.p]=n(t.value);touch('P.'+t.dataset.p);update();return}
+ if(t.dataset.xf){const x=S.extras.find(x=>x.id===t.closest('.xrow').dataset.x);if(!x)return;x[t.dataset.xf]=t.dataset.xf==='price'?nn(t.value):t.value;touch('extras');renderExtras();update();return}
  if(t.dataset.e){(S.ex[t.dataset.e]??={}).on=t.checked;update();return}
  if(t.dataset.q){(S.ex[t.dataset.q]??={}).qty=t.value;update();return}
- if(FIELDS[id]){S[FIELDS[id][0]][FIELDS[id][1]]=t.value;for(const o in FIELDS)if(o!==id&&FIELDS[o].join()===FIELDS[id].join())$(o).value=t.value;save();schedProfile();return}
+ if(FIELDS[id]){S[FIELDS[id][0]][FIELDS[id][1]]=t.value;if(FIELDS[id][0]==='biz')touch('biz.'+FIELDS[id][1]);for(const o in FIELDS)if(o!==id&&FIELDS[o].join()===FIELDS[id].join())$(o).value=t.value;save();schedProfile();return}
  if(id==='hex'){S.hex=t.value;for(const s of document.querySelectorAll('.sw'))s.setAttribute('aria-pressed',s.dataset.hex===S.hex);update();return}
  if(id==='qSearch'){renderHistory();return}
  if(id==='wallsArea')S.wallsArea=t.value;
- else if(id==='ceil')S.ceil=t.value;
+ else if(id==='ceil'){S.ceil=t.value;S.ceilAuto=false}
  else if(id==='ceilWhite')S.ceilWhite=t.checked;
- else if(/^r[LWHO]$/.test(id)){S.room[{rL:'l',rW:'w',rH:'h',rO:'o'}[id]]=t.value;if(id==='rL'||id==='rW'){S.ceil=+(n(S.room.l)*n(S.room.w)).toFixed(2);$('ceil').value=S.ceil}}
+ else if(/^r[LWHO]$/.test(id)){S.room[{rL:'l',rW:'w',rH:'h',rO:'o'}[id]]=t.value;if((id==='rL'||id==='rW')&&(S.ceilAuto||!n(S.ceil))&&floorArea()){S.ceil=floorArea();S.ceilAuto=true;$('ceil').value=S.ceil}}
  else if(id.startsWith('x')&&t.type==='checkbox')S.x[id[1].toLowerCase()+id.slice(2)]=t.checked;
- else if(id==='disc')S.disc=t.value;
- else if(id==='vat')S.vat=t.value;
- else if(id==='aVat'){S.dvat=t.value}
+ else if(id==='disc')S.disc=PC.pct(t.value)??0; // limits 0-100 are enforced here, not only by the HTML attributes
+ else if(id==='vat')S.vat=PC.pct(t.value)??''; // empty stays empty = use the default rate
+ else if(id==='aVat'){S.dvat=PC.pct(t.value);touch('dvat')} // empty = not set (null), not 0
  else return;
  update();
 });
+document.addEventListener('change',e=>{const id=e.target.id;if(id==='disc')e.target.value=S.disc;else if(id==='vat')e.target.value=S.vat;else if(id==='aVat')e.target.value=S.dvat==null?'':S.dvat});
 $('logoIn').addEventListener('change',e=>{
  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
  const url=URL.createObjectURL(f),img=new Image();
@@ -527,7 +496,7 @@ $('logoIn').addEventListener('change',e=>{
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.drawImage(img,0,0,w,h);
   let d=cv.toDataURL('image/png');
   if(d.length>150000){g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,w,h);d=cv.toDataURL('image/jpeg',.85)}
-  URL.revokeObjectURL(url);S.logo=d;renderLogo();update();
+  URL.revokeObjectURL(url);S.logo=d;touch('logo');renderLogo();update();
  };
  img.onerror=()=>{URL.revokeObjectURL(url);$('acctS').textContent='That file could not be read as an image.'};
  img.src=url;
@@ -536,59 +505,123 @@ $('logoIn').addEventListener('change',e=>{
 async function copy(){
  const r=calc();
  const lines=[`Painting quote`,``,`Walls: ${m2(r.W)}`+(r.C?`, ceiling: ${m2(r.C)}`:''),`Colour: ${S.color==='color'?'custom colour':'white'}, ${S.coats} ${S.coats===1?'coat':'coats'}`,``,
- ...r.L.map(l=>`${l[0]}: ${eur(l[1])}`),``,`Subtotal excl. VAT: ${eur(r.net)}`,...(r.vat?[`VAT ${r.vat}%: ${eur(r.gross-r.net)}`]:[]),`Total: ${eur(r.gross)}`,``,`Estimated time: ${$('fDays').textContent}.`];
- try{await navigator.clipboard.writeText(lines.join('\n'));$('msg').textContent='Copied — paste into a text or email.';saveQuote()}
- catch(e){$('msg').textContent='The browser did not allow copying.'}
+ ...r.L.map(l=>`${l[0]}: ${eur(l[1])}`),``,`Subtotal excl. VAT: ${eur(r.net)}`,...(r.vat?[`VAT ${num(r.vat)}%: ${eur(r.vatAmt)}`]:[]),`Total: ${eur(r.gross)}`,``,`Estimated time: ${$('fDays').textContent}.`];
+ try{await navigator.clipboard.writeText(lines.join('\n'));$('msg').textContent='Copied — paste into a text or email.'}
+ catch(e){$('msg').textContent='The browser did not allow copying.';return}
+ if(USER)commitQuote().then(res=>{if(res===null)$('msg').textContent='Copied. Not saved to history.'});
 }
 
 /* ---------- accounts (Supabase), quote history and sync ---------- */
 const QKEY='paintcalc-quotes-v1';
 const CFG=window.PAINTCALC_CONFIG||{};
-let SB=null,USER=null,QUOTES=[],profReady=false,lastProf='',ptimer=0,wq=Promise.resolve();
+const PAGE=100,EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+let SB=null,USER=null,QUOTES=[],STATS=null,QMORE=false,profReady=false,lastProf='',ptimer=0,wq=Promise.resolve(),loadSeq=0;
+/* Profile sync. TOUCHED remembers which profile fields were edited here and are not yet confirmed saved
+   (key -> edit counter). A reload from the server never overwrites them, and edits made while the
+   account is still loading (profReady=false) are saved as soon as it is. */
+const TOUCHED=new Map();let touchSeq=0;
+const touch=k=>TOUCHED.set(k,++touchSeq);
 const stable=v=>Array.isArray(v)?'['+v.map(stable).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}':JSON.stringify(v);
-const profile=()=>JSON.parse(JSON.stringify({biz:S.biz,logo:S.logo||'',prices:S.P,extras:S.extras,dvat:n(S.dvat)}));
+const profile=()=>JSON.parse(JSON.stringify({biz:S.biz,logo:S.logo||'',prices:S.P,extras:S.extras,dvat:S.dvat==null?null:PC.pct(S.dvat)}));
+function pushProfile(){
+ if(!USER||!profReady)return wq;
+ const body=profile(),j=stable(body);
+ if(j===lastProf){TOUCHED.clear();return wq}
+ lastProf=j;const sent=new Map(TOUCHED),uid=USER.id;
+ wq=wq.then(async()=>{
+  const {error}=await SB.from('profiles').upsert(Object.assign({user_id:uid,updated_at:new Date().toISOString()},body));
+  if(error)throw error;
+  for(const [k,v] of sent)if(TOUCHED.get(k)===v)TOUCHED.delete(k);
+ }).catch(()=>{lastProf='';acct(true,'Could not save to your account just now — kept in this browser.')});
+ return wq;
+}
 function schedProfile(){
  if(!USER||!profReady)return;
- clearTimeout(ptimer);
- ptimer=setTimeout(()=>{const body=profile(),j=stable(body);if(j===lastProf)return;lastProf=j;
-  wq=wq.then(async()=>{const {error}=await SB.from('profiles').upsert(Object.assign({user_id:USER.id,updated_at:new Date().toISOString()},body));if(error)throw error})
-   .catch(()=>acct(true,'Could not save to your account just now — kept in this browser.'))},900);
+ clearTimeout(ptimer);ptimer=setTimeout(()=>{ptimer=0;pushProfile()},900);
 }
-function applyProfile(d){
- S.biz=Object.assign({},DEF.biz,d.biz);S.logo=typeof d.logo==='string'&&d.logo.startsWith('data:image/')?d.logo:'';
- S.P=Object.assign({},DEF.P,d.prices);
- if(Array.isArray(d.extras))S.extras=d.extras.map(x=>({id:String(x.id).replace(/[^\w-]/g,''),name:String(x.name||''),price:n(x.price),unit:UNITS[x.unit]?x.unit:'flat'}));
- if(d.dvat!=null)S.dvat=d.dvat;
+function flushProfile(){if(ptimer){clearTimeout(ptimer);ptimer=0;return pushProfile()}return wq}
+function applyProfile(d,local){
+ const t=PC.normalizeState({biz:d.biz,logo:d.logo,P:d.prices,extras:Array.isArray(d.extras)?d.extras:undefined,dvat:d.dvat==null?null:d.dvat},PC.defaultState());
+ S.biz=t.biz;S.logo=t.logo;S.P=t.P;S.dvat=t.dvat;if(Array.isArray(d.extras))S.extras=t.extras;
+ // keep what was edited here and is not saved yet
+ if(local)for(const k of TOUCHED.keys()){
+  if(k==='logo')S.logo=local.logo;else if(k==='dvat')S.dvat=local.dvat;else if(k==='extras')S.extras=local.extras;
+  else if(k.startsWith('P.'))S.P[k.slice(2)]=local.prices[k.slice(2)];else if(k.startsWith('biz.'))S.biz[k.slice(4)]=local.biz[k.slice(4)];
+ }
  sync();
 }
-const qno=()=>{const d=new Date();return`Q-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`};
-async function saveQuote(){
+const qno=()=>{const d=new Date(),r=crypto.getRandomValues(new Uint8Array(3));return`Q-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-${Array.from(r,v=>v.toString(36).padStart(2,'0')).join('').slice(0,4).toUpperCase()}`};
+function askOverwrite(no){
+ return new Promise(res=>{
+  const d=$('ovr');
+  if(!d.showModal){res(confirm(`Quote ${no} is already in your history and you changed it.\nOK = save as a new quote, Cancel = do nothing.`)?'new':'cancel');return}
+  $('ovrP').textContent=`You changed quote ${no}, which is already in your history. Save your changes as a new quote (the old one stays as it was), or replace the old one?`;
+  d.returnValue='';d.addEventListener('close',()=>res(d.returnValue==='new'||d.returnValue==='over'?d.returnValue:'cancel'),{once:true});d.showModal();
+ });
+}
+/* Saves the quote in the calculator. Returns 'saved', 'same' (opened and untouched), false (failed) or null (cancelled).
+   A quote opened from history is never overwritten silently: changes ask "save as new / overwrite". */
+async function commitQuote(){
  if(!USER){$('msg').textContent='Sign in to keep a quote history.';return false}
  const r=calc();if(!r.A){$('msg').textContent='Enter some wall or ceiling area first.';return false}
+ if(S.src&&S.qno===S.src){
+  if(stable(snapshotState())===S.srcSnap)return 'same';
+  const c=await askOverwrite(S.src);
+  if(c==='cancel')return null;
+  if(c==='new')S.qno=qno();
+  S.src='';S.srcSnap=''; // from here on it is the painter's own working quote
+  save();
+ }
  if(!S.qno)S.qno=qno();
  const old=QUOTES.find(x=>x.no===S.qno);
- const q={user_id:USER.id,no:S.qno,created:old?old.created:new Date().toISOString(),client:S.job.client.trim(),site:S.job.site.trim(),total:Math.round(r.gross*100)/100,net:Math.round(r.net*100)/100,area:Math.round(r.A*10)/10,state:snapshotState()};
+ const q={user_id:USER.id,no:S.qno,created:old?old.created:new Date().toISOString(),client:S.job.client.trim().slice(0,200),site:S.job.site.trim().slice(0,300),total:r.gross,net:r.net,area:Math.round(r.A*10)/10,state:snapshotState()};
  const {error}=await SB.from('quotes').upsert(q);
- if(error){$('msg').textContent='Could not save to history just now.';return false}
- QUOTES=[q,...QUOTES.filter(x=>x.no!==q.no)].sort((a,b)=>new Date(b.created)-new Date(a.created));renderHistory();return true;
+ if(error){$('msg').textContent=error.code==='23514'||error.code==='P0001'?'Could not save: the quote is too large or you reached the limit of saved quotes.':'Could not save to history just now.';return false}
+ QUOTES=[q,...QUOTES.filter(x=>x.no!==q.no)].sort((a,b)=>new Date(b.created)-new Date(a.created));renderHistory();loadStats();return 'saved';
 }
 function openQuote(no){
  const q=QUOTES.find(x=>x.no===no);if(!q||!q.state)return false;
- const st=JSON.parse(JSON.stringify(q.state));Object.assign(S,st);S.x=Object.assign({},DEF.x,st.x);S.ex=st.ex||{};S.job=Object.assign({},DEF.job,st.job);S.qno=q.no;
- location.hash='calculator';sync();$('msg').textContent=`Opened ${q.no}.`;return true;
+ const {state,approximate}=PC.applySaved(S,q.state,q.no);
+ S=state;S.src=q.no;S.srcSnap=stable(snapshotState());
+ location.hash='calculator';sync();
+ const r=calc(),diff=Math.abs(r.gross-n(q.total))>.005;
+ $('msg').textContent=`Opened ${q.no}.`+(approximate?' This older quote did not store its prices, so it uses your current prices'+(diff?` and now totals ${eur(r.gross)} (saved: ${eur(n(q.total))}).`:'.'):'');
+ return true;
 }
 async function deleteQuote(no){
  const {error}=await SB.from('quotes').delete().eq('no',no);
  if(error){acct(true,'Could not delete just now.');return}
- QUOTES=QUOTES.filter(x=>x.no!==no);renderHistory();
+ QUOTES=QUOTES.filter(x=>x.no!==no);renderHistory();loadStats();
+}
+const fetchQuotes=off=>SB.from('quotes').select('*').order('created',{ascending:false}).order('no',{ascending:false}).range(off,off+PAGE-1);
+async function loadQuotes(more){
+ const {data,error}=await fetchQuotes(more?QUOTES.length:0);
+ if(error){acct(true,'Could not load more quotes just now.');return}
+ const have=new Set(QUOTES.map(x=>x.no));
+ QUOTES=more?QUOTES.concat(data.filter(x=>!have.has(x.no))):data;QMORE=data.length===PAGE;renderHistory();
+}
+// Exact numbers over ALL quotes come from the database (quote_stats in schema.sql). Without it we fall back to the loaded ones and say so.
+async function loadStats(){
+ if(!USER)return;
+ const ms=new Date();ms.setDate(1);ms.setHours(0,0,0,0);
+ const {data,error}=await SB.rpc('quote_stats',{month_start:ms.toISOString()});
+ const row=Array.isArray(data)?data[0]:data;
+ STATS=!error&&row?{exact:true,count:+row.cnt,total:+row.total,month:+row.month_total}:null;
+ renderHistory();
 }
 function renderHistory(){
  const f=$('qSearch').value.trim().toLowerCase(),now=new Date();
  const rows=QUOTES.filter(q=>!f||[q.no,q.client,q.site].join(' ').toLowerCase().includes(f));
- const month=QUOTES.filter(q=>{const d=new Date(q.created);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
- $('sCount').textContent=QUOTES.length;
- $('sMonth').textContent=eur(month.reduce((a,q)=>a+n(q.total),0));
- $('sAvg').textContent=eur(QUOTES.length?QUOTES.reduce((a,q)=>a+n(q.total),0)/QUOTES.length:0);
+ let cnt,mon,avg;
+ if(STATS){cnt=STATS.count;mon=STATS.month;avg=cnt?STATS.total/cnt:0}
+ else{
+  const month=QUOTES.filter(q=>{const d=new Date(q.created);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+  cnt=QUOTES.length;mon=month.reduce((a,q)=>a+n(q.total),0);avg=cnt?QUOTES.reduce((a,q)=>a+n(q.total),0)/cnt:0;
+ }
+ $('sCount').textContent=cnt;$('sMonth').textContent=eur(mon);$('sAvg').textContent=eur(avg);
+ $('histNote').textContent=(STATS?'Totals above count all your quotes. ':'');
+ $('histNote').textContent+=(STATS?'':(QUOTES.length?`Totals cover only the ${QUOTES.length} loaded quotes (run the latest supabase/schema.sql to count all). `:''))+(QMORE?`Showing the latest ${QUOTES.length}${STATS?' of '+STATS.count:''}; search covers the loaded ones.`:'');
+ $('moreQ').hidden=!QMORE;
  $('histEmpty').hidden=QUOTES.length>0;$('hist').hidden=!QUOTES.length;
  $('histBody').innerHTML=rows.map(q=>{const d=new Date(q.created);return`<tr><td>${esc(q.no)}</td><td>${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}</td><td>${esc(q.client||'—')}</td><td>${esc(q.site||'—')}</td><td class="r">${eur(n(q.total))}</td><td><div class="tact"><button type="button" class="btn" data-open="${esc(q.no)}">Open</button><button type="button" class="btn" data-qpdf="${esc(q.no)}">PDF</button><button type="button" class="btn" data-qdel="${esc(q.no)}">Delete</button></div></td></tr>`}).join('')||(QUOTES.length?'<tr><td colspan="6">No quotes match.</td></tr>':'');
 }
@@ -600,7 +633,7 @@ function acct(on,sub,title){
 function showAuth(){
  const on=!!USER;
  $('gate').hidden=on;$('admBody').hidden=!on;$('acct').hidden=!on;
- $('signIn').hidden=on||!SB;$('signOut').hidden=!on;$('saveQ').hidden=!on;
+ $('signIn').hidden=on||!SB;$('signOut').hidden=!on;$('saveQ').hidden=!on;$('localNote').hidden=on;
  $('whoT').textContent=on?(USER.email||''):'';
 }
 async function signIn(){
@@ -610,17 +643,24 @@ async function signIn(){
  if(error)$('gateMsg').textContent='Google sign-in could not start: '+error.message;
 }
 async function loadAccount(){
- profReady=false;lastProf='';
+ const seq=++loadSeq,wasReady=profReady;
+ await flushProfile(); // an edit still waiting for its save goes out first, then we read
+ if(seq!==loadSeq||!USER)return;
+ profReady=false; // edits from now on are recorded in TOUCHED and saved after loading
  acct(true,'Loading your quotes and settings…',`Signed in as ${USER.email}`);
  const [p,q,a]=await Promise.all([
   SB.from('profiles').select('*').eq('user_id',USER.id).maybeSingle(),
-  SB.from('quotes').select('*').order('created',{ascending:false}).limit(300),
+  fetchQuotes(0),
   SB.from('admins').select('email').limit(1)
  ]);
- if(p.error||q.error){acct(true,'Your saved data can’t be reached just now — working from this browser.');return}
- if(p.data){lastProf=stable({biz:p.data.biz,logo:p.data.logo,prices:p.data.prices,extras:p.data.extras,dvat:n(p.data.dvat)});applyProfile(p.data)}
- profReady=true;if(!p.data)schedProfile();
- QUOTES=q.data||[];renderHistory();
+ if(seq!==loadSeq)return;
+ if(p.error||q.error){profReady=wasReady;acct(true,'Your saved data can’t be reached just now — working from this browser.');return}
+ if(p.data){
+  const srv=stable({biz:p.data.biz,logo:p.data.logo,prices:p.data.prices,extras:p.data.extras,dvat:p.data.dvat==null?null:n(p.data.dvat)});
+  if(srv!==lastProf){applyProfile(p.data,profile());lastProf=srv}
+ }else lastProf='';
+ profReady=true;schedProfile(); // saves whatever still differs from the server (edits made while loading, first sign-in)
+ QUOTES=q.data||[];QMORE=QUOTES.length===PAGE;renderHistory();loadStats();
  $('team').hidden=!(a.data&&a.data.length);if(!$('team').hidden)loadInvites();
  acct(true,'Quotes, logo, prices and options are saved to your account and follow you to every device. Only you can see them.',`Signed in as ${USER.email}`);
 }
@@ -630,15 +670,18 @@ async function loadInvites(){
  $('invList').innerHTML=data.length?data.map(i=>`<li><span>${esc(i.email)}</span><button type="button" class="btn" data-uninv="${esc(i.email)}">Remove</button></li>`).join(''):'<li><span class="hint" style="margin:0">No painters invited yet.</span></li>';
 }
 $('invForm').addEventListener('submit',async e=>{
- e.preventDefault();const em=$('invEmail').value.trim().toLowerCase();if(!em)return;
+ e.preventDefault();const em=$('invEmail').value.trim().toLowerCase(),m=$('invMsg');m.textContent='';
+ if(!em)return;
+ if(em.length>254||!EMAIL.test(em)){m.textContent='That does not look like an email address (name@example.com).';return}
+ if(!SB){m.textContent='Sign in first.';return}
  const {error}=await SB.from('invites').upsert({email:em});
- if(error){acct(true,'Could not add that invite.');return}
+ if(error){m.textContent='Could not add that invite.';return}
  $('invEmail').value='';loadInvites();
 });
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='signIn'||b.hasAttribute('data-signin'))signIn();
- else if(b.id==='signOut'){await SB.auth.signOut();try{localStorage.removeItem(KEY);localStorage.removeItem(QKEY)}catch(e){}location.replace(location.pathname+'#calculator');location.reload()}
+ else if(b.id==='signOut'){await flushProfile();await SB.auth.signOut();try{localStorage.removeItem(KEY);localStorage.removeItem(QKEY)}catch(e){}location.replace(location.pathname+'#calculator');location.reload()}
  else if(b.dataset.uninv){await SB.from('invites').delete().eq('email',b.dataset.uninv);loadInvites()}
 });
 async function cloud(){
@@ -649,14 +692,26 @@ async function cloud(){
  SB.auth.onAuthStateChange((ev,session)=>{
   const u=session&&session.user||null,changed=(u&&u.id)!==(USER&&USER.id);USER=u;showAuth();
   if(u&&changed){setTimeout(loadAccount,0);let go=null;try{go=sessionStorage.getItem('paintcalc-after-login');sessionStorage.removeItem('paintcalc-after-login')}catch(e){}if(go)location.hash='admin';if(location.search)history.replaceState(null,'',location.pathname+location.hash)}
-  if(!u){QUOTES=[];renderHistory()}
+  if(!u){QUOTES=[];STATS=null;QMORE=false;profReady=false;renderHistory()}
  });
  showAuth();
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&USER&&profReady)loadAccount()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushProfile();else if(USER&&profReady)loadAccount()});
+ addEventListener('pagehide',()=>{flushProfile()});
 }
 
-const T=s=>String(s).replace(/€/g,'EUR ').replace(/[—–]/g,'-').replace(/[^\x20-\xff\n]/g,'');
-const eur2=v=>'EUR '+new Intl.NumberFormat('en-IE',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v);
+/* ---------- PDF ---------- */
+// Roboto (Apache 2.0, in fonts/) has the full Latin Extended set, so Polish, Czech, Irish etc. names print correctly.
+// If the files cannot be fetched (e.g. page opened from disk) we fall back to Helvetica and plain characters.
+let FONTS=null;
+async function loadFonts(){
+ if(FONTS)return FONTS;
+ try{
+  const get=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(u);const b=new Uint8Array(await r.arrayBuffer());let t='';for(let i=0;i<b.length;i+=0x8000)t+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(t)};
+  const [reg,bold]=await Promise.all([get('fonts/Roboto-Regular.ttf'),get('fonts/Roboto-Bold.ttf')]);
+  FONTS={reg,bold};
+ }catch(e){FONTS=null}
+ return FONTS;
+}
 function roomPng(){
  return new Promise(res=>{
   try{
@@ -668,25 +723,38 @@ function roomPng(){
   }catch(e){res(null)}
  });
 }
+
 async function makePdf(fromHistory){
  const msg=$('msg');
  if(!window.jspdf){msg.textContent='PDF library did not load — check the connection and reload.';return}
- 
  msg.textContent='Preparing PDF…';
- if(!S.qno)S.qno=qno();
- const r=calc(),img=await roomPng(),now=new Date(),no=S.qno;
+ let saved=null;
+ if(!fromHistory){ // save first: the number printed on the PDF must be the one in the history
+  if(USER){saved=await commitQuote();if(saved===null){msg.textContent='Cancelled — no PDF made.';return}}
+  else if(!S.qno)S.qno=qno();
+ }
+ const r=calc(),[img,fonts]=await Promise.all([roomPng(),loadFonts()]),now=new Date(),no=S.qno;
  const date=`${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()}`;
  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),M=18,R=192;
+ let F='helvetica',cur='EUR ',T=s=>String(s).replace(/€/g,'EUR ').replace(/[—–]/g,'-').replace(/[^\x20-\xff\n]/g,''); // fallback: standard font, plain characters only
+ if(fonts){
+  doc.addFileToVFS('Roboto-Regular.ttf',fonts.reg);doc.addFont('Roboto-Regular.ttf','Roboto','normal');
+  doc.addFileToVFS('Roboto-Bold.ttf',fonts.bold);doc.addFont('Roboto-Bold.ttf','Roboto','bold');
+  F='Roboto';cur='€';
+  T=s=>String(s).replace(/[\t\r]/g,' ').replace(/[^\n\x20-\x7e\xa0-\u017f\u0218-\u021b\u2013\u2014\u2018-\u201e\u2022\u2026\u20ac\u2212]/g,'?'); // only glyphs the font has
+ }
+ const fm=new Intl.NumberFormat('en-IE',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const eur2=v=>(v<0?'-':'')+cur+fm.format(Math.abs(v));
  const biz=S.biz.name.trim()||'Painting quote';
  doc.setFillColor(242,194,48);doc.rect(0,0,210,40,'F');
  let tx=M;
  if(S.logo){try{const pr=doc.getImageProperties(S.logo),h=24,w=Math.min(48,h*pr.width/pr.height),hh=w*pr.height/pr.width;doc.setFillColor(255,255,255);doc.roundedRect(M-2,20-hh/2-2,w+4,hh+4,2,2,'F');doc.addImage(S.logo,S.logo.startsWith('data:image/png')?'PNG':'JPEG',M,20-hh/2,w,hh);tx=M+w+8}catch(e){}}
- doc.setTextColor(26,22,8);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(T(biz),tx,18,{maxWidth:126-tx});
- doc.setFont('helvetica','normal');doc.setFontSize(10);if(S.biz.contact.trim())doc.text(T(S.biz.contact),tx,27,{maxWidth:126-tx});
- doc.setFont('helvetica','bold');doc.setFontSize(22);doc.text('QUOTE',R,18,{align:'right'});
- doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(`No. ${no}`,R,26,{align:'right'});doc.text(`Date: ${date}`,R,31,{align:'right'});
+ doc.setTextColor(26,22,8);doc.setFont(F,'bold');doc.setFontSize(20);doc.text(T(biz),tx,18,{maxWidth:126-tx});
+ doc.setFont(F,'normal');doc.setFontSize(10);if(S.biz.contact.trim())doc.text(T(S.biz.contact),tx,27,{maxWidth:126-tx});
+ doc.setFont(F,'bold');doc.setFontSize(22);doc.text('QUOTE',R,18,{align:'right'});
+ doc.setFont(F,'normal');doc.setFontSize(10);doc.text(`No. ${no}`,R,26,{align:'right'});doc.text(`Date: ${date}`,R,31,{align:'right'});
  let y=52;doc.setTextColor(22,24,26);
- const kv=(k,v)=>{doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(93,98,102);doc.text(k.toUpperCase(),M,y);doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor(22,24,26);const ls=doc.splitTextToSize(T(v),88);doc.text(ls,M,y+5);y+=8+ls.length*5};
+ const kv=(k,v)=>{doc.setFont(F,'bold');doc.setFontSize(9);doc.setTextColor(93,98,102);doc.text(k.toUpperCase(),M,y);doc.setFont(F,'normal');doc.setFontSize(11);doc.setTextColor(22,24,26);const ls=doc.splitTextToSize(T(v),88);doc.text(ls,M,y+5);y+=8+ls.length*5};
  if(S.job.client.trim())kv('Prepared for',S.job.client);
  if(S.job.site.trim())kv('Job address',S.job.site);
  kv('Scope',`Walls ${m2(r.W)}${r.C?`, ceiling ${m2(r.C)}`:''}. ${S.color==='color'?'Custom colour':'White'}, ${S.coats} ${S.coats===1?'coat':'coats'}.`);
@@ -695,23 +763,24 @@ async function makePdf(fromHistory){
  if(img)doc.addImage(img,'JPEG',114,48,78,53.6);
  y=Math.max(y,108)+4;
  doc.setDrawColor(22,24,26);doc.setLineWidth(.6);doc.line(M,y,R,y);y+=6;
- doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Item',M,y);doc.text('Amount',R,y,{align:'right'});y+=3;
+ doc.setFont(F,'bold');doc.setFontSize(10);doc.text('Item',M,y);doc.text('Amount',R,y,{align:'right'});y+=3;
  doc.setLineWidth(.2);doc.setDrawColor(200,198,192);doc.line(M,y,R,y);
- doc.setFont('helvetica','normal');doc.setFontSize(11);
+ doc.setFont(F,'normal');doc.setFontSize(11);
  for(const l of r.L){if(y>250){doc.addPage();y=20}y+=8;doc.text(T(l[0]),M,y,{maxWidth:130});doc.text(eur2(l[1]),R,y,{align:'right'});doc.line(M,y+3,R,y+3)}
  if(y>240){doc.addPage();y=20}
  y+=12;
  const tot=(k,v)=>{doc.text(k,130,y);doc.text(v,R,y,{align:'right'});y+=7};
  tot('Subtotal excl. VAT',eur2(r.net));
- if(r.vat)tot(`VAT ${r.vat}%`,eur2(r.gross-r.net));
- y+=1;doc.setFillColor(22,24,26);doc.rect(124,y-6,R-124+4,13,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(13);
+ if(r.vat)tot(`VAT ${num(r.vat)}%`,eur2(r.vatAmt));
+ y+=1;doc.setFillColor(22,24,26);doc.rect(124,y-6,R-124+4,13,'F');doc.setTextColor(255,255,255);doc.setFont(F,'bold');doc.setFontSize(13);
  doc.text('Total',129,y+2.5);doc.text(eur2(r.gross),R,y+2.5,{align:'right'});doc.setTextColor(22,24,26);y+=18;
- if(S.job.notes.trim()){if(y>255){doc.addPage();y=20}doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(93,98,102);doc.text('NOTES',M,y);doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.setTextColor(22,24,26);const ls=doc.splitTextToSize(T(S.job.notes),R-M);doc.text(ls,M,y+5);y+=6+ls.length*5}
+ if(S.job.notes.trim()){if(y>255){doc.addPage();y=20}doc.setFont(F,'bold');doc.setFontSize(9);doc.setTextColor(93,98,102);doc.text('NOTES',M,y);doc.setFont(F,'normal');doc.setFontSize(10.5);doc.setTextColor(22,24,26);const ls=doc.splitTextToSize(T(S.job.notes),R-M);doc.text(ls,M,y+5);y+=6+ls.length*5}
  doc.setFontSize(9);doc.setTextColor(93,98,102);doc.text(T(`${biz}${S.biz.contact.trim()?'  ·  '+S.biz.contact:''}`),M,285);doc.text('Colour in the picture is a preview only.',R,285,{align:'right'});
- const fname=`${no} ${(S.job.client.trim()||'quote').replace(/[^\w\- ]+/g,'').slice(0,40)}.pdf`;
- if(!fromHistory&&USER)saveQuote();
- doc.save(fname);msg.textContent=fromHistory?'PDF downloaded.':USER?'PDF downloaded and added to your quote history.':'PDF downloaded.';
+ const fname=`${no} ${(S.job.client.trim()||'quote').replace(/[^\p{L}\p{N}_\- ]+/gu,'').slice(0,40)}.pdf`;
+ doc.save(fname);
+ msg.textContent=(fromHistory?'PDF downloaded.':!USER?'PDF downloaded.':saved==='saved'?'PDF downloaded and added to your quote history.':saved==='same'?'PDF downloaded (quote unchanged in history).':'PDF downloaded, but it could not be saved to your history.')+(fonts?'':' (Font file could not load — special letters are simplified.)');
 }
+
 
 function route(){
  const adm=location.hash==='#admin';

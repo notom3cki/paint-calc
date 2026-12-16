@@ -1,6 +1,7 @@
 -- Painting calculator: database, invite-only sign-in and per-painter privacy.
 -- Run once in Supabase: Dashboard → SQL Editor → New query → paste → Run.
 -- Then add your own email as the first admin (last line of this file).
+-- Safe to run again on an existing database: it only adds what is missing (this is also the upgrade path).
 
 -- Who may sign in at all, and who manages the list.
 create table if not exists public.invites (
@@ -36,6 +37,60 @@ create table if not exists public.quotes (
   primary key (user_id, no)
 );
 create index if not exists quotes_user_created on public.quotes (user_id, created desc);
+
+-- Limits: size of the stored documents, text lengths, sane amounts, e-mail format.
+-- Every constraint has a fixed name (drop if exists + add) so re-running never fails.
+-- "not valid" = enforced for every new or changed row, old rows are not re-checked,
+-- so an existing database always migrates. To also check old rows: alter table <t> validate constraint <name>;
+alter table public.invites drop constraint if exists invites_email_format;
+alter table public.invites add constraint invites_email_format
+  check (char_length(email) <= 254 and email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$') not valid;
+
+alter table public.profiles drop constraint if exists profiles_limits;
+alter table public.profiles add constraint profiles_limits check (
+  jsonb_typeof(biz) = 'object'    and octet_length(biz::text)    <= 4000
+  and jsonb_typeof(prices) = 'object' and octet_length(prices::text) <= 4000
+  and jsonb_typeof(extras) = 'array'  and octet_length(extras::text) <= 20000
+  and (dvat is null or dvat between 0 and 100)
+) not valid;
+
+alter table public.quotes drop constraint if exists quotes_limits;
+alter table public.quotes add constraint quotes_limits check (
+  char_length(no) between 1 and 40
+  and char_length(client) <= 200
+  and char_length(site) <= 300
+  and total between 0 and 10000000
+  and net   between 0 and 10000000
+  and area  between 0 and 100000
+  and jsonb_typeof(state) = 'object' and octet_length(state::text) <= 100000
+) not valid;
+
+-- At most 5000 saved quotes per painter. Re-saving an existing quote (upsert) is always allowed.
+create or replace function public.limit_quotes_per_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from quotes where user_id = new.user_id and no = new.no) then
+    return new;
+  end if;
+  if (select count(*) from quotes where user_id = new.user_id) >= 5000 then
+    raise exception 'quote_limit: at most 5000 saved quotes per account' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+drop trigger if exists limit_quotes_per_user on public.quotes;
+create trigger limit_quotes_per_user before insert on public.quotes
+  for each row execute function public.limit_quotes_per_user();
+
+-- Exact history totals over ALL of the caller's quotes (the app lists them page by page).
+-- security invoker: row level security still applies, so it only ever sees your own rows.
+create or replace function public.quote_stats(month_start timestamptz)
+returns table(cnt bigint, total numeric, month_total numeric)
+language sql stable security invoker set search_path = public as $$
+  select count(*), coalesce(sum(q.total), 0), coalesce(sum(q.total) filter (where q.created >= month_start), 0)
+  from public.quotes q where q.user_id = auth.uid();
+$$;
+revoke all on function public.quote_stats(timestamptz) from public, anon;
+grant execute on function public.quote_stats(timestamptz) to authenticated;
 
 -- Helpers. security definer so policies can read the lists without exposing them.
 create or replace function public.is_invited() returns boolean
